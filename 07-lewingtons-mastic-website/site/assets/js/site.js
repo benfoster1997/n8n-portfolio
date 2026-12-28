@@ -85,18 +85,6 @@
     const touch = matchMedia('(pointer: coarse)').matches;
     form.noValidate = true; // we show our own, clearer messages
 
-    const describe = () => {
-      const ids = [problem, hint].filter((el) => !el.hidden).map((el) => el.id).join(' ');
-      if (ids) email.setAttribute('aria-describedby', ids);
-      else email.removeAttribute('aria-describedby');
-    };
-    const complain = (message) => {
-      problem.textContent = message;
-      problem.hidden = !message;
-      if (message) email.setAttribute('aria-invalid', 'true');
-      else email.removeAttribute('aria-invalid');
-      describe();
-    };
     const wrongWith = (value) => {
       if (!value) return 'Please type your email address.';
       if (email.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(value)) return 'That address doesn’t look right. It should look like name@example.com.';
@@ -126,59 +114,67 @@
       const best = common.map((d) => [steps(domain, d), d]).sort((a, b) => a[0] - b[0])[0];
       return best[0] <= 2 ? value.slice(0, value.indexOf('@') + 1) + best[1] : '';
     };
+
+    // The message under the email box. If the address looks like a slip, the suggestion is part of it.
     const offer = () => {
       const better = suggest(email.value.trim());
-      const words = one('span', hint);
+      one('strong', hint).textContent = better;
       hint.hidden = !better;
-      if (words.textContent !== better) words.textContent = better; // so it is only read out once
-      describe();
     };
-    one('button', hint).addEventListener('click', () => {
-      email.value = one('span', hint).textContent;
-      hint.hidden = true;
-      complain('');
-      if (!touch) email.focus();
+    const complain = (message, wrong = Boolean(message)) => {
+      one('p', problem).textContent = message;
+      problem.hidden = !message;
+      offer();
+      email.setAttribute('aria-invalid', wrong);
+      if (message) email.setAttribute('aria-describedby', problem.id);
+      else email.removeAttribute('aria-describedby');
+    };
+    const isWrong = () => email.getAttribute('aria-invalid') === 'true';
+    email.addEventListener('input', () => {
+      if (!hint.hidden) offer(); // it has to be about what is in the box now
+      if (isWrong() && !wrongWith(email.value.trim())) complain('');
     });
-    email.addEventListener('change', () => {
-      setTimeout(offer, 500); // not at once: it moves the boxes below, and a click on one of them would miss
-      if (!problem.hidden) complain(wrongWith(email.value.trim()));
-    });
-    email.addEventListener('input', () => { if (!problem.hidden && !wrongWith(email.value.trim())) complain(''); });
+    email.addEventListener('change', () => { if (isWrong()) complain(wrongWith(email.value.trim())); });
 
-    // Every message has to be seen. If it is off the screen, or nearly, bring it to the middle.
-    const showMessage = (message) => {
-      const { top, bottom } = message.getBoundingClientRect();
-      if (top < 90 || bottom > innerHeight - 80) message.scrollIntoView({ block: 'center' });
+    // Every message has to be seen, together with the box it is about if the screen is tall enough for both.
+    // If any of it is off the screen, or nearly, bring it to the middle (or its first line to the top, if it is too tall).
+    const showMessage = (message, both = message) => {
+      const fits = (part) => part.offsetHeight < innerHeight - 100;
+      const part = fits(both) ? both : message;
+      const { top, bottom } = part.getBoundingClientRect();
+      if (top < 90 || bottom > innerHeight - 24) part.scrollIntoView({ block: fits(part) ? 'center' : 'start' });
     };
 
     let sending = false;
     let queried = ''; // the address we last asked about
+    let asked = -1000; // and when
+    const tooSoon = (event) => event.timeStamp - asked < 1000; // a double click, or Enter held down, is still the first press
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (sending) return;
       if (touch) document.activeElement.blur(); // put the phone's keyboard away: it covers the messages
       failed.hidden = true;
       email.value = email.value.trim();
-      const message = wrongWith(email.value);
-      complain(message);
-      if (message) {
-        if (!touch) email.focus();
-        showMessage(problem);
-        return;
-      }
-      offer();
-      if (!hint.hidden && queried !== email.value) { // a likely slip: ask once, then send it as typed
-        queried = email.value;
-        complain('Not sent yet. Please check your email address, then press Request contact again.');
-        if (!touch) email.focus();
-        showMessage(problem); // the suggestion is just below it
+      const address = email.value;
+      const wrong = wrongWith(address);
+      const slip = suggest(address) && (queried !== address || tooSoon(event)); // ask once, then send it as typed
+      if (wrong || slip) {
+        queried = address;
+        asked = event.timeStamp;
+        complain(wrong || 'Not sent yet. Please check your email address, then press Request contact again.', Boolean(wrong));
+        if (!touch) email.focus({ preventScroll: true });
+        showMessage(problem, problem.parentElement);
         return;
       }
 
+      // Nothing on the page moves for a moment, even if the reply is quick, so that the second half of a
+      // double tap lands on the same button and not on whatever has taken its place
       sending = true;
-      const buttons = all('[type=submit]', form);
-      const label = buttons[0].textContent;
+      const pause = new Promise((done) => { setTimeout(done, 600); });
+      const buttons = all('button', form);
+      const labels = buttons.map((button) => button.textContent);
       for (const button of buttons) button.textContent = 'Sending…';
+      let arrived = false;
       try {
         const reply = await fetch('/', {
           method: 'POST',
@@ -186,17 +182,27 @@
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams(new FormData(form)).toString(),
         });
-        if (!reply.ok) throw new Error(reply.status);
-        one('strong', sent).textContent = email.value;
+        arrived = reply.ok;
+      } catch { /* no connection, or no answer in time */ }
+      await pause;
+      buttons.forEach((button, i) => { button.textContent = labels[i]; });
+      sending = false;
+      if (arrived) {
+        one('strong', sent).textContent = address; // the one we sent, even if the box was changed meanwhile
         form.hidden = true;
         sent.hidden = false;
-        sent.focus();
-      } catch {
+        sent.focus({ preventScroll: true });
+        showMessage(sent);
+      } else {
+        complain('');
         failed.hidden = false;
         showMessage(failed);
       }
-      for (const button of buttons) button.textContent = label;
-      sending = false;
+    });
+    one('button', hint).addEventListener('click', (event) => {
+      if (sending || tooSoon(event)) return;
+      email.value = one('strong', hint).textContent;
+      one('[type=submit]', form).click(); // they have already asked for it to be sent
     });
 
     // "Request contact" puts the cursor in the email box, once the browser has jumped to the form.

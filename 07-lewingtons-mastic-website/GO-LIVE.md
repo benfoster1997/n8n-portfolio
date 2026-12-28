@@ -29,12 +29,15 @@ The owner needs to:
     - [ ] Movement joints in brickwork
     - [ ] Shared halls and stairs
     - [ ] New homes, "inside and out"
-- [ ] Say which towns or counties he works in. The site says only Essex. Add his answer under
-      "Contact details" on the home and Services pages: "We work in ..."
+- [ ] Say which towns or counties he works in. The site says only Essex. Add his answer straight after
+      the "Contact details" heading in `index.html` and `services.html`, like this:
+      `<p class="lead">We work in ...</p>`
 - [ ] Read his phone number out loud, so it can be checked against the site
-- [ ] Confirm that every project photo is his to use, above all the period bathroom, and that the two
-      people working in the restaurant photo do not mind being shown
-- [ ] Agree how long enquiries are kept. The privacy notice says 12 months
+- [ ] Confirm that he worked on every building shown, because the footer says so, and that every photo is
+      his to use, above all the period bathroom. Check that the two people working in the restaurant
+      photo do not mind being shown
+- [ ] Check the privacy notice. It says enquiries are deleted after 12 months, and that only Netlify,
+      Akismet and Google handle customers' details. Add anyone else who sees them, such as an accountant
 - [ ] In Wix, open **Premium Subscriptions** and write down what is there (website plan, domain,
       Google email). Check that automatic renewal is on for the domain and the email
 
@@ -47,13 +50,31 @@ If you ever see a small "Powered by Netlify" badge on the pages, it can be switc
 **Project configuration > General**. Free accounts opened since 30 October 2026 need the $9 a month
 plan to do that.
 
+Netlify is changing its screens, and a new account will probably have the new ones. Some names in this
+guide are different there:
+
+| In this guide | On the new screens |
+|---|---|
+| Project | App |
+| Deploy | Version |
+| **Project configuration** | **Manage** |
+| **Deploys** | **Activity > Deploys** |
+| **Make public** | **Manage > Your app > Who can see it** |
+| **Domain management** | **Manage > Your app > Name and address** |
+
+For anything else, press Ctrl+K (⌘K on a Mac) and type its name. That includes **Forms**, because
+Netlify's help pages do not yet say where it is on the new screens.
+
 ## 1. Put the site on Netlify
 
 1. In Netlify, import this GitHub repository. Set **Base directory** to
-   `07-lewingtons-mastic-website` and leave the build command empty.
-   (Or skip GitHub and drag the `site` folder into Netlify. You then repeat that for each change.)
+   `07-lewingtons-mastic-website` and leave the build command empty. Netlify publishes the `main`
+   branch, so this folder has to be merged into it first.
+   (Or skip GitHub and drag the `site` folder into Netlify's area for dropping files, not into the box
+   where you type to its AI. You then repeat that for each change.)
 2. Open **Forms** and select **Enable form detection**.
-3. Publish the site again from the **Deploys** page. The form does not work until you do this.
+3. Open **Deploys** and select **Trigger deploy**, or drag the folder in again if you skipped GitHub.
+   The form does not work until the site has been published again.
 4. If the project is marked private, select **Make public**. New accounts start private, and then
    neither customers nor Google can see the site.
 
@@ -103,15 +124,16 @@ short time while the new certificate is made.
 - [ ] `npm run score -- https://www.lewingtonsmastic.com` shows 100 for SEO on every line
 - [ ] In [Google Search Console](https://search.google.com/search-console), select **Add property**, choose
       **Domain** and enter `lewingtonsmastic.com`. Google shows a TXT record that proves he owns the site.
-      In Wix, open **Manage DNS Records** and add it as a **new** TXT record. Do not edit the ones already
-      there, and leave the new one in place for good. If Google cannot find it yet, try **Verify** again the
-      next day. Then submit `https://www.lewingtonsmastic.com/sitemap.xml`
+      In Wix, open **Manage DNS Records** and add it as a **new** TXT record: leave **Host Name** empty and
+      paste Google's text into **Value**. One record there already starts with `google-site-verification`.
+      Do not edit the ones already there, and leave the new one in place for good. If Google cannot find it
+      yet, try **Verify** again the next day. Then submit `https://www.lewingtonsmastic.com/sitemap.xml`
 
 ## If something goes wrong
 
-- **The website:** in Wix, open **Manage DNS Records** and reset the A and CNAME records to their
-  default values. The old site comes back, usually within a couple of hours. This only works while the
-  Wix website plan is still running.
+- **The website:** in Wix, open **Manage DNS Records** and type the old A and CNAME values back in.
+  They are in the "Now" column of the table in step 3, and in the file you exported. The old site comes
+  back, usually within a couple of hours. This only works while the Wix website plan is still running.
 - **A bad update to the new site:** in Netlify, open **Deploys**, choose the last good one and
   select **Publish deploy**. It takes effect at once.
 - **Email:** compare the MX and TXT records with the file you exported and put back anything missing.

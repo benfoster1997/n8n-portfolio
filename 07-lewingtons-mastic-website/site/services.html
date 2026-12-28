@@ -265,13 +265,17 @@
           <input type="hidden" name="subject" value="New enquiry from the website (%{submissionId})">
           <div class="vh" aria-hidden="true"><label for="bot-field">Leave this box empty</label><input id="bot-field" name="bot-field" tabindex="-1" autocomplete="off"></div>
           <p class="lead">Type your email address and we’ll get in touch.</p>
-          <label for="your-email">Your email address</label>
-          <div class="ask">
-            <input id="your-email" name="email" type="email" inputmode="email" autocomplete="email" required>
-            <button class="btn dark" type="submit">Request contact</button>
+          <div>
+            <label for="your-email">Your email address</label>
+            <div class="ask">
+              <input id="your-email" name="email" type="email" inputmode="email" autocomplete="email" required>
+              <button class="btn dark" type="submit">Request contact</button>
+            </div>
+            <div class="note" id="email-problem" role="alert" hidden>
+              <p></p>
+              <p id="email-hint" hidden>Did you mean <strong></strong>? <button class="btn" type="button">Use this address and send</button></p>
+            </div>
           </div>
-          <p class="note" id="email-problem" role="alert" hidden></p>
-          <p class="hint" id="email-hint" role="status" hidden>Did you mean <span></span>? <button type="button">Use this address</button></p>
           <details class="more">
             <summary>Add phone and job details (optional)</summary>
             <div class="extra">

@@ -1,8 +1,8 @@
 // Scores every page with Google's Lighthouse on a spread of screens:  npm run score
 // After go-live, score the real thing:  npm run score -- https://www.lewingtonsmastic.com
 //
-// Needs Chrome. Lighthouse itself is fetched by npx the first time. Netlify's preview links
-// are hidden from Google on purpose, so they can never score 100: use the live address.
+// Needs Chrome and Node.js 22.19 or newer. Lighthouse itself is fetched by npx the first time. Netlify's
+// preview links are hidden from Google on purpose, so they can never score 100: use the live address.
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,8 @@ const screens = [
 ];
 const pages = ['/', '/services', '/privacy'];
 const categories = ['seo', 'accessibility', 'best-practices'];
-const argument = process.argv.slice(2).find((a) => /^https?:/.test(a));
+const given = process.argv.slice(2).find((a) => !a.startsWith('--'));
+const argument = given && (/^https?:/.test(given) ? given : `https://${given}`);
 const speed = process.argv.includes('--speed'); // adds the speed score; one run at a time, so slower
 if (speed) categories.push('performance');
 
@@ -29,6 +30,8 @@ const npx = process.env.npm_execpath?.replace(/npm-cli\.js$/, 'npx-cli.js');
 const [command, ...prefix] = process.env.LIGHTHOUSE_BIN ? [process.env.LIGHTHOUSE_BIN]
   : [...(npx?.endsWith('npx-cli.js') ? [process.execPath, npx] : ['npx']), '--yes', 'lighthouse@13.9.1'];
 
+// Fetch Lighthouse once before starting four at a time: a first download shared by four breaks
+await new Promise((done) => { execFile(command, [...prefix, '--version'], { timeout: 300000 }, done); });
 const folder = await mkdtemp(join(tmpdir(), 'score-'));
 const preview = argument ? null : await start({ quiet: true });
 const origin = (argument || preview.origin).replace(/\/$/, '');
@@ -44,8 +47,10 @@ async function run(page, screen) {
   if (!screen.mobile) args.push('--throttling.rttMs=40', '--throttling.throughputKbps=10240', '--throttling.cpuSlowdownMultiplier=1');
   const trouble = await new Promise((done) => { execFile(command, args, { timeout: 180000 }, done); });
   const written = await readFile(file, 'utf8').catch(() => '');
-  if (!written) throw new Error((trouble?.message || 'no report').trim().split('\n').pop());
+  const lines = (trouble?.message || 'no report').trim().split('\n');
+  if (!written) throw new Error(lines.slice(1).find((l) => /error/i.test(l)) || lines.at(-1));
   const report = JSON.parse(written);
+  if (report.runtimeError) throw new Error(report.runtimeError.message); // the page never opened, so its scores mean nothing
   const failed = Object.values(report.categories).flatMap((c) => c.auditRefs)
     .filter((r) => r.weight > 0 && report.audits[r.id].score !== null && report.audits[r.id].score < 0.9)
     .map((r) => r.id);
@@ -73,5 +78,6 @@ for (const r of results) {
 const seo = results.every((r) => r.scores[0] === 100);
 const low = results.some((r) => r.scores[0] < 100);
 console.log(seo ? '\nSEO is 100 on every page and every screen.' : low ? '\nSEO is NOT 100 everywhere.'
-  : '\nNo verdict: Lighthouse could not measure every page. The reason is beside each one. It needs Chrome.');
+  : '\nNo verdict: Lighthouse could not measure every page. The reason is beside each one. It needs Chrome and Node.js 22.19 or newer.');
+if (results.some((r) => r.scores.slice(1, 3).some((s) => s < 100))) console.log('Accessibility or best practices is below 100 on some lines: see the table.');
 process.exitCode = seo ? 0 : 1;

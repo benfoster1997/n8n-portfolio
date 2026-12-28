@@ -36,9 +36,9 @@ The pages are plain HTML in `site/`. There is no build step, so what you edit is
 |---|---|
 | Wording | The page in `site/`: `index.html`, `services.html` or `privacy.html` |
 | Phone number | Find and replace `07956 042718` and `+447956042718` in every page in `site/` and in `business.json` |
-| Address or company details | Every page in `site/`, and `business.json` |
+| Address or company details | Every page in `site/` (the two descriptions at the top of `index.html` also name the town), and `business.json` |
 | Colours, sizes and spacing | `site/assets/css/site.css`. The brand colours are at the top |
-| A photo | Add the new one to `site/assets/img/` **under a new file name** and update the page. Phones keep the old picture for a year if the name stays the same |
+| A photo | Add the new one to `site/assets/img/` **under a new file name**, then change `src`, `srcset` (browsers choose from this first), `width`, `height` and `alt` in the page, and in Our Projects the link around the photo. Phones keep the old picture for a year if the name stays the same |
 
 The phone number, address, header and footer appear on every page. `npm test` tells you if one
 was missed.
@@ -51,12 +51,12 @@ npm run score                                     # Lighthouse, 3 pages on 7 scr
 npm run score -- https://www.lewingtonsmastic.com   # the same, on the live site
 ```
 
-`npm test` looks for dead links, missing titles and descriptions, a phone number or company
-detail that differs between pages, a form Netlify would not recognise, and anything that would
-make the page contact another company's server.
+`npm test` looks for dead links, missing titles and descriptions, a phone number, address, header
+or footer that differs between pages, a form Netlify would not recognise, a mistake in the script,
+and anything that would hide the site from Google or contact another company's server.
 
-`npm run score` needs Chrome. Netlify's preview links are hidden from Google on purpose, so they
-can never score 100 for SEO: score the real address instead.
+`npm run score` needs Chrome and Node.js 22.19 or newer. Netlify's preview links are hidden from
+Google on purpose, so they can never score 100 for SEO: score the real address instead.
 
 ## How it is built
 

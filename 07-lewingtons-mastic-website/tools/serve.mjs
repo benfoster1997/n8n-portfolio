@@ -52,7 +52,7 @@ export async function resolveFile(path) {
   const clean = normalize(decodeURIComponent(path)).replace(/^(\.\.[/\\])+/, '');
   const base = join(root, clean);
   if (!base.startsWith(root)) return null;
-  for (const p of clean.endsWith('/') ? [join(base, 'index.html')] : [base, `${base}.html`]) {
+  for (const p of path.endsWith('/') ? [join(base, 'index.html')] : [base, `${base}.html`]) {
     if (await isFile(p)) return p;
   }
   return null;

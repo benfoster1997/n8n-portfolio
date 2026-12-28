@@ -1,11 +1,12 @@
 // Checks every page before it goes live, with nothing to install:  npm test
 //
-// Covers what Lighthouse's SEO score looks at, plus things it doesn't notice: dead links,
-// a phone number that differs between pages, a missing company number, a form Netlify
-// wouldn't recognise, or a page asking another company's server for something.
+// Covers what Lighthouse's SEO score looks at, plus things it doesn't notice: dead links, a phone
+// number, address, header or footer that differs between pages, a form Netlify wouldn't recognise,
+// a mistake in the script, or a page asking another company's server for something.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 import { readRules, start } from './serve.mjs';
 
 const root = fileURLToPath(new URL('../site/', import.meta.url));
@@ -76,7 +77,7 @@ for (const page of pages) {
   const canonical = all('link').filter((l) => l.attrs.rel === 'canonical').map((l) => l.attrs.href);
   if (isHidden) check(/noindex/.test(robots), page, 'should be kept out of Google with noindex');
   else {
-    check(!/noindex|none/.test(robots), page, 'is hidden from Google by a robots tag');
+    check(!/noindex|none/i.test(robots), page, 'is hidden from Google by a robots tag');
     check(canonical.length === 1 && canonical[0] === live + pathOf(page), page, `canonical should be ${live + pathOf(page)}`);
     check(meta('property', 'og:url') === live + pathOf(page), page, 'og:url should match the canonical address');
     for (const p of ['og:title', 'og:description', 'og:image', 'og:image:alt']) check(meta('property', p), page, `missing ${p}`);
@@ -156,8 +157,14 @@ for (const page of pages) {
     check([business.email, 'name@example.com'].includes(m), page, `an email address that is not in business.json: ${m}`);
   }
   check(all('a').some((a) => a.attrs.href === '/privacy'), page, 'no link to the privacy notice');
+  // The address and company number are also written under Contact details and in the privacy notice
+  const flat = (s) => s.replace(/[\s,]+/g, ' ');
+  const postcodes = text.match(/\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/g) || [];
+  check(postcodes.length === flat(text).split(flat(business.address)).length - 1, page, 'shows an address that is not the one in business.json');
+  for (const [, n] of text.matchAll(/company number (\d+)/g)) check(business.legalLine.includes(n), page, `a different company number: ${n}`);
 
   // Facts for search engines
+  check(all('script').some((s) => s.attrs.type === 'application/ld+json'), page, 'the facts for search engines are missing');
   for (const s of all('script').filter((x) => x.attrs.type === 'application/ld+json')) {
     let graph = [];
     try { graph = JSON.parse(s.inner)['@graph'] || []; } catch (e) { check(false, page, `structured data does not parse: ${e.message}`); }
@@ -195,11 +202,15 @@ check(docs['index.html'].all('form').length === 1, 'index.html', 'the email form
 const copies = {};
 for (const page of pages) {
   for (const f of docs[page].all('form')) {
-    const whole = JSON.stringify(f.attrs) + f.inner;
+    const whole = JSON.stringify(f.attrs) + f.inner.replace(/\s+/g, ' ');
     copies[f.attrs.name] ??= { page, whole };
-    check(copies[f.attrs.name].whole === whole, page, `its "${f.attrs.name}" form differs from the one in ${copies[f.attrs.name].page}, so Netlify would lose some answers`);
+    check(copies[f.attrs.name].whole === whole, page, `its "${f.attrs.name}" form differs from the one in ${copies[f.attrs.name].page}. Change both the same way, or Netlify may lose some answers`);
   }
 }
+// The header and footer are written out on every page, so they have to match too
+const part = (page, name) => docs[page].bare.match(new RegExp(`<${name}[\\s\\S]*?</${name}>`))?.[0]
+  .replaceAll(' aria-current="page"', '').replaceAll('"#', '"/#').replace(/\s+/g, ' ');
+for (const page of pages) for (const name of ['header', 'footer']) check(part(page, name) === part('index.html', name), page, `its ${name} differs from the one in index.html`);
 check(docs['index.html'].all('a').some((a) => a.attrs.href?.startsWith('mailto:')), 'index.html', 'the click-to-email link is missing');
 
 // Sitemap, robots and redirects
@@ -218,6 +229,9 @@ const kb = (f) => statSync(join(root, f)).size / 1024;
 for (const f of readdirSync(join(root, 'assets/img'))) check(kb(`assets/img/${f}`) < 420, f, `too heavy (${Math.round(kb(`assets/img/${f}`))} KB)`);
 for (const f of readdirSync(join(root, 'assets/css'))) check(kb(`assets/css/${f}`) < 60, f, 'stylesheet is getting heavy');
 for (const f of readdirSync(join(root, 'assets/js'))) check(kb(`assets/js/${f}`) < 20, f, 'script is getting heavy');
+for (const f of readdirSync(join(root, 'assets/js'))) {
+  try { new Script(readFileSync(join(root, 'assets/js', f), 'utf8')); } catch (e) { check(false, f, `the script has a mistake in it: ${e.message}`); }
+}
 const css = readdirSync(join(root, 'assets/css')).map((f) => readFileSync(join(root, 'assets/css', f), 'utf8')).join('\n');
 for (const m of css.matchAll(/url\(["']?([^"')]+)/g)) check(m[1].startsWith('/') && existsSync(join(root, m[1])), 'css', `file not found or from elsewhere: ${m[1]}`);
 
@@ -234,6 +248,7 @@ check((await get('/_headers')).status === 404, '_headers', 'should not be public
 const home = await get('/');
 for (const h of ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'permissions-policy']) check(home.headers.get(h), '_headers', `missing ${h}`);
 check(!/unsafe|https?:|\*/.test(home.headers.get('content-security-policy')), '_headers', 'the content security policy allows something it should not');
+check(!/noindex|none/i.test(home.headers.get('x-robots-tag') || ''), '_headers', 'hides the site from Google');
 const body = (o) => ({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
 await get('/thanks', body({ 'form-name': 'contact-request', email: 'name@example.com' }));
 await get('/thanks', body({ 'form-name': 'contact-request', email: 'spam@example.com', 'bot-field': 'x' }));
