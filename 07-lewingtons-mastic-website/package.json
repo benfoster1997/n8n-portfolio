@@ -1,0 +1,12 @@
+{
+  "name": "lewingtons-mastic-website",
+  "private": true,
+  "type": "module",
+  "description": "Website for Lewingtons Mastic Ltd. Plain HTML, CSS and a little JavaScript, with nothing to build.",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tools/check.mjs",
+    "score": "node tools/score.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

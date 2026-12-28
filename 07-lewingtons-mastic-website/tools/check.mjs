@@ -1,0 +1,239 @@
+// Checks every page before it goes live, with nothing to install:  npm test
+//
+// Covers what Lighthouse's SEO score looks at, plus things it doesn't notice: dead links,
+// a phone number that differs between pages, a missing company number, a form Netlify
+// wouldn't recognise, or a page asking another company's server for something.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readRules, start } from './serve.mjs';
+
+const root = fileURLToPath(new URL('../site/', import.meta.url));
+const live = 'https://www.lewingtonsmastic.com';
+const business = JSON.parse(readFileSync(new URL('../business.json', import.meta.url), 'utf8'));
+// Every phone number the site may show, as a phone dials it
+const dial = (n) => `tel:+44${n.replace(/\D/g, '').replace(/^0/, '')}`;
+const allowedTel = new Set(business.phoneNumbersAllowed.map(dial));
+const pages = readdirSync(root).filter((f) => f.endsWith('.html')).sort();
+const hidden = ['404.html', 'thanks.html']; // deliberately kept out of Google
+
+const problems = [];
+let passed = 0;
+const check = (ok, page, message) => { if (ok) passed += 1; else problems.push(`${page}: ${message}`); };
+
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', copy: '©', middot: '·' };
+const decode = (s) => s
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&(\w+);/g, (m, n) => entities[n] ?? m);
+const tidy = (s) => decode(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+function parse(html) {
+  const bare = html.replace(/<!--[\s\S]*?-->/g, '');
+  const tags = [];
+  const re = /<([a-z][a-z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/gi;
+  for (const m of bare.matchAll(re)) {
+    const attrs = {};
+    for (const a of m[2].matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+      attrs[a[1].toLowerCase()] = decode(a[2] ?? a[3] ?? a[4] ?? '');
+    }
+    const name = m[1].toLowerCase();
+    const rest = bare.slice(m.index + m[0].length);
+    const end = rest.search(new RegExp(`</${name}\\s*>`, 'i'));
+    tags.push({ name, attrs, inner: end < 0 ? '' : rest.slice(0, end) });
+  }
+  const all = (name) => tags.filter((t) => t.name === name);
+  return { bare, tags, all, ids: tags.filter((t) => 'id' in t.attrs).map((t) => t.attrs.id) };
+}
+
+const docs = Object.fromEntries(pages.map((p) => [p, parse(readFileSync(join(root, p), 'utf8'))]));
+const pathOf = (p) => (p === 'index.html' ? '/' : `/${p.replace(/\.html$/, '')}`);
+const fileOf = (path) => (path === '/' ? 'index.html' : `${path.slice(1)}.html`);
+const vague = ['click here', 'click this', 'go', 'here', 'information', 'learn more', 'more',
+  'more info', 'more information', 'right here', 'read more', 'see more', 'start', 'this'];
+
+const seen = { titles: {}, descriptions: {} };
+for (const page of pages) {
+  const doc = docs[page];
+  const { all, bare, tags, ids } = doc;
+  const meta = (key, value) => all('meta').find((m) => m.attrs[key] === value)?.attrs.content?.trim();
+  const isHidden = hidden.includes(page);
+
+  // Head
+  check(/^<!doctype html>/i.test(bare.trim()), page, 'should start with <!doctype html>');
+  check(all('html')[0]?.attrs.lang === 'en-GB', page, 'needs lang="en-GB"');
+  check(/width=device-width/.test(meta('name', 'viewport') || '') && !/user-scalable|maximum-scale/.test(meta('name', 'viewport')), page, 'viewport must fit phones and allow zoom');
+  const title = tidy(bare.match(/<head[\s\S]*?<title>([\s\S]*?)<\/title>/i)?.[1] || '');
+  const description = meta('name', 'description') || '';
+  check(title && title.length <= 65, page, `title is empty or over 65 characters (${title.length})`);
+  check(!seen.titles[title], page, `shares its title with ${seen.titles[title]}`);
+  seen.titles[title] = page;
+  check(description.length >= 50 && description.length <= 160, page, `description should be 50 to 160 characters (${description.length})`);
+  check(!seen.descriptions[description], page, `shares its description with ${seen.descriptions[description]}`);
+  seen.descriptions[description] = page;
+
+  const robots = meta('name', 'robots') || '';
+  const canonical = all('link').filter((l) => l.attrs.rel === 'canonical').map((l) => l.attrs.href);
+  if (isHidden) check(/noindex/.test(robots), page, 'should be kept out of Google with noindex');
+  else {
+    check(!/noindex|none/.test(robots), page, 'is hidden from Google by a robots tag');
+    check(canonical.length === 1 && canonical[0] === live + pathOf(page), page, `canonical should be ${live + pathOf(page)}`);
+    check(meta('property', 'og:url') === live + pathOf(page), page, 'og:url should match the canonical address');
+    for (const p of ['og:title', 'og:description', 'og:image', 'og:image:alt']) check(meta('property', p), page, `missing ${p}`);
+    const share = (meta('property', 'og:image') || '').replace(live, '');
+    check(existsSync(join(root, share)), page, `sharing picture not found: ${share}`);
+  }
+
+  // Headings
+  const levels = tags.filter((t) => /^h[1-6]$/.test(t.name)).map((t) => +t.name[1]);
+  check(levels.filter((l) => l === 1).length === 1, page, 'needs exactly one main heading (h1)');
+  check(levels.every((l, i) => (i ? l <= levels[i - 1] + 1 : l === 1)), page, `heading levels skip a step: ${levels.join(' ')}`);
+  check(all('main').length === 1, page, 'needs exactly one <main>');
+
+  // IDs and the things that point at them
+  check(new Set(ids).size === ids.length, page, `repeated id: ${ids.filter((x, i) => ids.indexOf(x) !== i)}`);
+  for (const t of tags) {
+    for (const a of ['for', 'aria-controls', 'aria-labelledby', 'aria-describedby', 'popovertarget']) {
+      if (t.attrs[a]) for (const id of t.attrs[a].split(/\s+/)) check(ids.includes(id), page, `${a}="${id}" points at nothing`);
+    }
+    check(!('style' in t.attrs) && !Object.keys(t.attrs).some((k) => /^on[a-z]+$/.test(k)), page, `<${t.name}> has inline style or script, which the security rules block`);
+    if ('tabindex' in t.attrs) check(+t.attrs.tabindex <= 0, page, 'positive tabindex breaks keyboard order');
+  }
+
+  // Pictures
+  const files = [];
+  for (const img of all('img')) {
+    check('alt' in img.attrs, page, `picture without alt text: ${img.attrs.src}`);
+    check(!/\.(jpe?g|png|webp|avif)\b/i.test(img.attrs.alt || ''), page, `alt text is a file name: ${img.attrs.alt}`);
+    check(+img.attrs.width > 0 && +img.attrs.height > 0, page, `picture without width and height: ${img.attrs.src}`);
+    files.push(img.attrs.src);
+  }
+  for (const t of [...all('img'), ...all('source')]) {
+    if (t.attrs.srcset) files.push(...t.attrs.srcset.split(',').map((s) => s.trim().split(/\s+/)[0]));
+  }
+  for (const l of all('link')) if (l.attrs.rel !== 'canonical') files.push(l.attrs.href, ...(l.attrs.imagesrcset || '').split(',').map((s) => s.trim().split(/\s+/)[0]).filter(Boolean));
+  for (const s of all('script')) {
+    if (s.attrs.type === 'application/ld+json') continue;
+    check(s.attrs.src && !s.inner.trim(), page, 'has a script written inside the page, which the security rules block');
+    files.push(s.attrs.src);
+  }
+  check(!all('style').length, page, 'has a <style> block, which the security rules block');
+  check(!all('iframe').length, page, 'embeds another page');
+  for (const f of files.filter(Boolean)) {
+    check(f.startsWith('/') && !f.startsWith('//'), page, `loads something from elsewhere: ${f}`);
+    check(existsSync(join(root, f)), page, `file not found: ${f}`);
+  }
+
+  // Links
+  for (const a of all('a')) {
+    const { href } = a.attrs;
+    const label = a.attrs['aria-label'] || tidy(a.inner) || a.inner.match(/alt="([^"]+)"/)?.[1] || '';
+    check(href, page, `link without an address: "${label}"`);
+    check(label, page, `link without any text: ${href}`);
+    check(!vague.includes(label.toLowerCase()), page, `vague link text: "${label}"`);
+    if (!href) continue;
+    if (/^mailto:/.test(href)) check(href.split('?')[0] === `mailto:${business.email}`, page, `different email address: ${href}`);
+    else if (/^tel:/.test(href)) check(allowedTel.has(href), page, `different phone number: ${href}`);
+    else if (/^https:/.test(href)) check(true);
+    else {
+      const [path, id] = href.split('#');
+      const target = path ? fileOf(path) : page;
+      if (/\.\w+$/.test(path)) check(existsSync(join(root, path)), page, `link to a missing file: ${href}`);
+      else {
+        check(docs[target], page, `link to a missing page: ${href}`);
+        if (id && docs[target]) check(docs[target].ids.includes(id), page, `link to a missing section: ${href}`);
+      }
+    }
+  }
+
+  // Company details, the same on every page
+  const text = tidy(bare.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' '));
+  check(text.includes(business.legalLine), page, 'the company registration line is missing or different');
+  for (const m of text.match(/\b0\d{3,4}[ ]?\d{3}[ ]?\d{3,4}\b/g) || []) {
+    check(business.phoneNumbersAllowed.includes(m), page, `a phone number that is not in business.json: ${m}`);
+  }
+  for (const m of text.match(/[\w.+-]+@[\w-]+\.[\w.]+\w/g) || []) {
+    check([business.email, 'name@example.com'].includes(m), page, `an email address that is not in business.json: ${m}`);
+  }
+  check(all('a').some((a) => a.attrs.href === '/privacy'), page, 'no link to the privacy notice');
+
+  // Facts for search engines
+  for (const s of all('script').filter((x) => x.attrs.type === 'application/ld+json')) {
+    let graph = [];
+    try { graph = JSON.parse(s.inner)['@graph'] || []; } catch (e) { check(false, page, `structured data does not parse: ${e.message}`); }
+    const firm = graph.find((g) => g.address);
+    if (firm) {
+      check(firm.name === business.name, page, 'structured data has a different company name');
+      check(firm.telephone === business.phoneInternational, page, 'structured data has a different phone number');
+      check(firm.email === business.email, page, 'structured data has a different email address');
+      const a = firm.address;
+      check([a.streetAddress, a.addressLocality, a.addressRegion, a.postalCode].join(', ') === business.address, page, 'structured data has a different address');
+      check(existsSync(join(root, firm.logo.replace(live, ''))) && existsSync(join(root, firm.image.replace(live, ''))), page, 'structured data points at a missing picture');
+    }
+  }
+
+  // The enquiry form, as Netlify needs it
+  for (const f of all('form')) {
+    const fields = [...f.inner.matchAll(/<(input|textarea|select)\b([^>]*)>/gi)].map((m) => m[2]);
+    const names = fields.map((x) => x.match(/\bname="([^"]+)"/)?.[1]);
+    check(f.attrs.method?.toUpperCase() === 'POST' && f.attrs['data-netlify'] === 'true' && f.attrs.name, page, 'Netlify would not recognise the form');
+    check(f.attrs['netlify-honeypot'] && names.includes(f.attrs['netlify-honeypot']), page, 'the form has no spam trap');
+    check(names.includes('form-name') && f.inner.includes(`name="form-name" value="${f.attrs.name}"`), page, 'the form does not say its own name');
+    check(names.includes('subject'), page, 'enquiry emails would have no subject line');
+    const email = fields.find((x) => /\bname="email"/.test(x)) || '';
+    check(/type="email"/.test(email) && /\brequired\b/.test(email) && /autocomplete="email"/.test(email), page, 'the email box should be required and offer to autofill');
+    check(docs[fileOf(f.attrs.action || '')], page, `the form's thank-you page is missing: ${f.attrs.action}`);
+    for (const x of fields.filter((y) => !/type="hidden"/.test(y))) {
+      const id = x.match(/\bid="([^"]+)"/)?.[1];
+      check(id && all('label').some((l) => l.attrs.for === id), page, `form box without a label: ${x.trim()}`);
+    }
+  }
+}
+
+check(docs['index.html'].all('form').length === 1, 'index.html', 'the email form is missing');
+check(docs['index.html'].all('a').some((a) => a.attrs.href?.startsWith('mailto:')), 'index.html', 'the click-to-email link is missing');
+
+// Sitemap, robots and redirects
+const listed = [...readFileSync(join(root, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+const wanted = pages.filter((p) => !hidden.includes(p)).map((p) => live + pathOf(p));
+check(listed.slice().sort().join() === wanted.slice().sort().join(), 'sitemap.xml', `should list exactly ${wanted.join(' ')}`);
+const robots = readFileSync(join(root, 'robots.txt'), 'utf8');
+check(!/^disallow:\s*\/\s*$/im.test(robots) && robots.includes(`Sitemap: ${live}/sitemap.xml`), 'robots.txt', 'blocks Google or has no sitemap line');
+for (const r of readRules().redirects) {
+  const [path, id] = r.to.split('#');
+  check(docs[fileOf(path)] && (!id || docs[fileOf(path)].ids.includes(id)), '_redirects', `${r.from} goes to a missing place: ${r.to}`);
+}
+
+// Weight: keeps the site quick on a phone signal
+const kb = (f) => statSync(join(root, f)).size / 1024;
+for (const f of readdirSync(join(root, 'assets/img'))) check(kb(`assets/img/${f}`) < 420, f, `too heavy (${Math.round(kb(`assets/img/${f}`))} KB)`);
+for (const f of readdirSync(join(root, 'assets/css'))) check(kb(`assets/css/${f}`) < 60, f, 'stylesheet is getting heavy');
+for (const f of readdirSync(join(root, 'assets/js'))) check(kb(`assets/js/${f}`) < 20, f, 'script is getting heavy');
+const css = readdirSync(join(root, 'assets/css')).map((f) => readFileSync(join(root, 'assets/css', f), 'utf8')).join('\n');
+for (const m of css.matchAll(/url\(["']?([^"')]+)/g)) check(m[1].startsWith('/') && existsSync(join(root, m[1])), 'css', `file not found or from elsewhere: ${m[1]}`);
+
+// Ask the pages for real, the way a browser would
+const { origin, enquiries, stop } = await start({ quiet: true });
+const get = (path, init) => fetch(origin + path, { redirect: 'manual', ...init });
+for (const page of pages.filter((p) => p !== '404.html')) check((await get(pathOf(page))).status === 200, page, 'does not open');
+check((await get('/services/')).headers.get('location') === '/services', 'services.html', '/services/ should lead to /services');
+const old = await get('/book-online');
+check(old.status === 301 && old.headers.get('location') === '/#contact', '_redirects', '/book-online should lead to the contact section');
+const missing = await get('/no-such-page');
+check(missing.status === 404 && (await missing.text()).includes('<h1'), '404.html', 'missing pages should show our own 404 page');
+check((await get('/_headers')).status === 404, '_headers', 'should not be public');
+const home = await get('/');
+for (const h of ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'permissions-policy']) check(home.headers.get(h), '_headers', `missing ${h}`);
+check(!/unsafe|https?:|\*/.test(home.headers.get('content-security-policy')), '_headers', 'the content security policy allows something it should not');
+const body = (o) => ({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
+await get('/thanks', body({ 'form-name': 'contact-request', email: 'name@example.com' }));
+await get('/thanks', body({ 'form-name': 'contact-request', email: 'spam@example.com', 'bot-field': 'x' }));
+check(enquiries.length === 1 && enquiries[0].email === 'name@example.com', 'form', 'a real enquiry should arrive and a spam one should not');
+await stop();
+
+if (problems.length) {
+  console.error(`${problems.length} problem${problems.length > 1 ? 's' : ''} to fix (${passed} checks passed):\n`);
+  for (const p of problems) console.error(`  - ${p}`);
+  process.exit(1);
+}
+console.log(`All good: ${passed} checks passed on ${pages.length} pages.`);

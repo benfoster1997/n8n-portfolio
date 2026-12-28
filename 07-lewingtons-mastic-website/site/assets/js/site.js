@@ -1,0 +1,241 @@
+// Lewingtons Mastic: small extras. Every page still works with this file switched off:
+// the links, menu, photos and contact form are all plain HTML underneath.
+(() => {
+  const one = (selector, within = document) => within.querySelector(selector);
+  const all = (selector, within = document) => [...within.querySelectorAll(selector)];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Gold beads: run along each joint as it comes into view ----------
+  if (!calm && 'IntersectionObserver' in window) {
+    const watcher = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.remove('wait');
+        watcher.unobserve(target);
+      }
+    }, { threshold: 0.45 });
+    for (const joint of all('.services, .window, .tile.all, .address')) {
+      if (joint.getBoundingClientRect().top < innerHeight) continue; // already on screen: leave it be
+      joint.classList.add('wait');
+      watcher.observe(joint);
+    }
+  }
+
+  // ---------- Menu underline: follows the section being read on the home page ----------
+  const nav = one('.nav');
+  const sections = all('.nav li a').map((link) => [link, link.hash && one(link.hash)]).filter(([, section]) => section);
+  if (sections.length > 1 && 'IntersectionObserver' in window) {
+    const home = one('[aria-current]', nav);
+    const follow = new IntersectionObserver((entries) => {
+      if (!entries.length) return;
+      const passed = sections.filter(([, section]) => section.getBoundingClientRect().top < innerHeight * 0.46);
+      const now = passed.length ? passed[passed.length - 1][0] : home;
+      nav.classList.add('live');
+      for (const link of all('li a', nav)) link.classList.toggle('here', link === now);
+    }, { rootMargin: '-45% 0px -54% 0px' });
+    for (const [, section] of sections) follow.observe(section);
+  }
+
+  // ---------- Phone menu: close after a choice, a tap elsewhere, or Escape ----------
+  const menu = one('.menu');
+  document.addEventListener('click', (event) => {
+    if (menu?.open && (event.target.closest('.menu a') || !menu.contains(event.target))) menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !menu?.open) return;
+    menu.open = false;
+    one('summary', menu).focus();
+  });
+
+  // ---------- "Copy address", for people whose email isn't set up on this device ----------
+  const copy = one('.copy');
+  if (copy) {
+    const address = one('.address');
+    const answer = one('[role=status]', copy);
+    copy.hidden = false;
+    one('button', copy).addEventListener('click', async () => {
+      let done = true;
+      try {
+        await navigator.clipboard.writeText(address.textContent);
+      } catch { // older browsers, or copying not allowed: select it so the person can
+        const range = document.createRange();
+        range.selectNodeContents(address);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        done = document.execCommand('copy');
+      }
+      answer.textContent = done ? 'Copied' : 'Address selected. Press copy.';
+      setTimeout(() => { answer.textContent = ''; }, 4000);
+    });
+  }
+
+  // ---------- Contact form ----------
+  const form = document.forms['contact-request'];
+  if (form) {
+    const { email } = form.elements;
+    const problem = one('#email-problem');
+    const hint = one('#email-hint');
+    const failed = one('#send-problem');
+    const sent = one('#sent');
+    form.noValidate = true; // we show our own, clearer messages
+
+    const describe = () => {
+      const ids = [problem, hint].filter((el) => !el.hidden).map((el) => el.id).join(' ');
+      if (ids) email.setAttribute('aria-describedby', ids);
+      else email.removeAttribute('aria-describedby');
+    };
+    const complain = (message) => {
+      problem.textContent = message;
+      problem.hidden = !message;
+      if (message) email.setAttribute('aria-invalid', 'true');
+      else email.removeAttribute('aria-invalid');
+      describe();
+    };
+    const wrongWith = (value) => {
+      if (!value) return 'Please type your email address.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(value)) return 'That address looks incomplete. It should look like name@example.com.';
+      return '';
+    };
+
+    // One wrong letter means we could never reply, so point out likely slips such as gmial.com
+    const common = ['gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'outlook.com',
+      'live.co.uk', 'yahoo.com', 'yahoo.co.uk', 'icloud.com', 'btinternet.com', 'virginmedia.com',
+      'talktalk.net', 'ntlworld.com'];
+    const steps = (a, b) => {
+      const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i += 1) {
+        let corner = row[0];
+        row[0] = i;
+        for (let j = 1; j <= b.length; j += 1) {
+          const above = row[j];
+          row[j] = Math.min(above + 1, row[j - 1] + 1, corner + (a[i - 1] === b[j - 1] ? 0 : 1));
+          corner = above;
+        }
+      }
+      return row[b.length];
+    };
+    const suggest = (value) => {
+      const [name, domain = ''] = value.toLowerCase().split('@');
+      if (!name || !domain || common.includes(domain) || ['mail.com', 'ymail.com', 'email.com'].includes(domain)) return '';
+      const best = common.map((d) => [steps(domain, d), d]).sort((a, b) => a[0] - b[0])[0];
+      return best[0] <= 2 ? value.slice(0, value.indexOf('@') + 1) + best[1] : '';
+    };
+    const offer = () => {
+      const better = suggest(email.value.trim());
+      hint.hidden = !better;
+      one('button', hint).textContent = better;
+      describe();
+    };
+    one('button', hint).addEventListener('click', (event) => {
+      email.value = event.target.textContent;
+      hint.hidden = true;
+      complain('');
+      email.focus();
+    });
+    email.addEventListener('change', () => {
+      offer();
+      if (!problem.hidden) complain(wrongWith(email.value.trim()));
+    });
+    email.addEventListener('input', () => { if (!problem.hidden && !wrongWith(email.value.trim())) complain(''); });
+
+    let sending = false;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (sending) return;
+      email.value = email.value.trim();
+      const message = wrongWith(email.value);
+      complain(message);
+      if (message) { email.focus(); return; }
+
+      sending = true;
+      failed.hidden = true;
+      const button = event.submitter || one('[type=submit]', form);
+      const label = button.textContent;
+      button.textContent = 'Sending…';
+      try {
+        const reply = await fetch('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams(new FormData(form)).toString(),
+        });
+        if (!reply.ok) throw new Error(reply.status);
+        one('strong', sent).textContent = email.value;
+        form.hidden = true;
+        sent.hidden = false;
+        sent.focus();
+      } catch {
+        failed.hidden = false;
+      }
+      button.textContent = label;
+      sending = false;
+    });
+
+    // "Request contact" goes straight to the email box. Not on touch screens, where the
+    // keyboard would jump up and cover the page.
+    if (matchMedia('(pointer: fine)').matches) {
+      for (const link of all('a[href="#enquire"]')) link.addEventListener('click', () => email.focus({ preventScroll: true }));
+    }
+  }
+
+  // ---------- Photo viewer. Without it, each photo simply opens on its own ----------
+  const photos = all('.tile a');
+  if (photos.length && 'HTMLDialogElement' in window) {
+    const viewer = document.createElement('dialog');
+    viewer.className = 'viewer';
+    viewer.setAttribute('aria-label', 'Project photos');
+    const picture = document.createElement('img');
+    const caption = document.createElement('p');
+    caption.setAttribute('aria-live', 'polite');
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    let at = 0;
+
+    const iconButton = (name, path, action, className) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = className || '';
+      b.setAttribute('aria-label', name);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'icon');
+      svg.setAttribute('aria-hidden', 'true');
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('d', path);
+      svg.append(line);
+      b.append(svg);
+      b.addEventListener('click', action);
+      return b;
+    };
+    const show = (i) => {
+      at = (i + photos.length) % photos.length;
+      const small = one('img', photos[at]);
+      picture.src = photos[at].getAttribute('href');
+      picture.alt = small.alt;
+      caption.textContent = `${one('figcaption', photos[at].parentElement).textContent} (${at + 1} of ${photos.length})`;
+    };
+    const next = () => show(at + 1);
+    const back = () => show(at - 1);
+    bar.append(iconButton('Previous photo', 'M20 12H5M11 6l-6 6 6 6', back), caption, iconButton('Next photo', 'M4 12h15M13 6l6 6-6 6', next));
+    viewer.append(iconButton('Close', 'M5 5l14 14M19 5 5 19', () => viewer.close(), 'shut'), picture, bar);
+    document.body.append(viewer);
+
+    photos.forEach((link, i) => link.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return; // let people open a new tab
+      event.preventDefault();
+      show(i);
+      viewer.showModal();
+    }));
+    viewer.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight') next();
+      if (event.key === 'ArrowLeft') back();
+    });
+    viewer.addEventListener('click', (event) => { if (event.target === picture || event.target === viewer) viewer.close(); });
+    let from = null;
+    viewer.addEventListener('touchstart', (event) => { from = event.touches.length === 1 ? event.touches[0].clientX : null; }, { passive: true });
+    viewer.addEventListener('touchend', (event) => {
+      if (from === null) return;
+      const moved = event.changedTouches[0].clientX - from;
+      if (Math.abs(moved) > 50) (moved < 0 ? next : back)();
+    });
+  }
+})();
