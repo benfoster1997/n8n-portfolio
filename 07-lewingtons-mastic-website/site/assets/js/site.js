@@ -23,7 +23,9 @@
 
   // ---------- Menu underline: follows the section being read on the home page ----------
   const nav = one('.nav');
-  const sections = all('.nav li a').map((link) => [link, link.hash && one(link.hash)]).filter(([, section]) => section);
+  // The email section has no menu item of its own, so it counts as the start of Contact
+  const placeFor = (hash) => one(hash === '#contact' ? '.mail, #contact' : hash);
+  const sections = all('.nav li a').map((link) => [link, link.hash && placeFor(link.hash)]).filter(([, section]) => section);
   if (sections.length > 1 && 'IntersectionObserver' in window) {
     const home = one('[aria-current]', nav);
     const follow = new IntersectionObserver((entries) => {
@@ -33,10 +35,10 @@
       nav.classList.add('live');
       for (const link of all('li a', nav)) link.classList.toggle('here', link === now);
     }, { rootMargin: '-45% 0px -54% 0px' });
-    for (const [, section] of sections) follow.observe(section);
+    for (const section of all('main > section')) follow.observe(section);
   }
 
-  // ---------- Phone menu: close after a choice, a tap elsewhere, or Escape ----------
+  // ---------- Phone menu: close after a choice, a tap elsewhere, Escape, or tabbing past the end ----------
   const menu = one('.menu');
   document.addEventListener('click', (event) => {
     if (menu?.open && (event.target.closest('.menu a') || !menu.contains(event.target))) menu.open = false;
@@ -45,6 +47,9 @@
     if (event.key !== 'Escape' || !menu?.open) return;
     menu.open = false;
     one('summary', menu).focus();
+  });
+  menu?.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
   });
 
   // ---------- "Copy address", for people whose email isn't set up on this device ----------
@@ -77,6 +82,7 @@
     const hint = one('#email-hint');
     const failed = one('#send-problem');
     const sent = one('#sent');
+    const touch = matchMedia('(pointer: coarse)').matches;
     form.noValidate = true; // we show our own, clearer messages
 
     const describe = () => {
@@ -93,7 +99,7 @@
     };
     const wrongWith = (value) => {
       if (!value) return 'Please type your email address.';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(value)) return 'That address looks incomplete. It should look like name@example.com.';
+      if (email.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(value)) return 'That address doesn’t look right. It should look like name@example.com.';
       return '';
     };
 
@@ -122,39 +128,61 @@
     };
     const offer = () => {
       const better = suggest(email.value.trim());
+      const words = one('span', hint);
       hint.hidden = !better;
-      one('button', hint).textContent = better;
+      if (words.textContent !== better) words.textContent = better; // so it is only read out once
       describe();
     };
-    one('button', hint).addEventListener('click', (event) => {
-      email.value = event.target.textContent;
+    one('button', hint).addEventListener('click', () => {
+      email.value = one('span', hint).textContent;
       hint.hidden = true;
       complain('');
-      email.focus();
+      if (!touch) email.focus();
     });
     email.addEventListener('change', () => {
-      offer();
+      setTimeout(offer, 500); // not at once: it moves the boxes below, and a click on one of them would miss
       if (!problem.hidden) complain(wrongWith(email.value.trim()));
     });
     email.addEventListener('input', () => { if (!problem.hidden && !wrongWith(email.value.trim())) complain(''); });
 
+    // Every message has to be seen. If it is off the screen, or nearly, bring it to the middle.
+    const showMessage = (message) => {
+      const { top, bottom } = message.getBoundingClientRect();
+      if (top < 90 || bottom > innerHeight - 80) message.scrollIntoView({ block: 'center' });
+    };
+
     let sending = false;
+    let queried = ''; // the address we last asked about
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (sending) return;
+      if (touch) document.activeElement.blur(); // put the phone's keyboard away: it covers the messages
+      failed.hidden = true;
       email.value = email.value.trim();
       const message = wrongWith(email.value);
       complain(message);
-      if (message) { email.focus(); return; }
+      if (message) {
+        if (!touch) email.focus();
+        showMessage(problem);
+        return;
+      }
+      offer();
+      if (!hint.hidden && queried !== email.value) { // a likely slip: ask once, then send it as typed
+        queried = email.value;
+        complain('Not sent yet. Please check your email address, then press Request contact again.');
+        if (!touch) email.focus();
+        showMessage(problem); // the suggestion is just below it
+        return;
+      }
 
       sending = true;
-      failed.hidden = true;
-      const button = event.submitter || one('[type=submit]', form);
-      const label = button.textContent;
-      button.textContent = 'Sending…';
+      const buttons = all('[type=submit]', form);
+      const label = buttons[0].textContent;
+      for (const button of buttons) button.textContent = 'Sending…';
       try {
         const reply = await fetch('/', {
           method: 'POST',
+          signal: AbortSignal.timeout?.(20000), // a stalled connection must not say "Sending…" for ever
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams(new FormData(form)).toString(),
         });
@@ -165,15 +193,18 @@
         sent.focus();
       } catch {
         failed.hidden = false;
+        showMessage(failed);
       }
-      button.textContent = label;
+      for (const button of buttons) button.textContent = label;
       sending = false;
     });
 
-    // "Request contact" goes straight to the email box. Not on touch screens, where the
-    // keyboard would jump up and cover the page.
-    if (matchMedia('(pointer: fine)').matches) {
-      for (const link of all('a[href="#enquire"]')) link.addEventListener('click', () => email.focus({ preventScroll: true }));
+    // "Request contact" puts the cursor in the email box, once the browser has jumped to the form.
+    // Not on touch screens, where the keyboard would jump up and cover the page.
+    if (!touch) {
+      for (const link of all('a[href="#enquire"]')) {
+        link.addEventListener('click', () => setTimeout(() => email.focus({ preventScroll: true })));
+      }
     }
   }
 
@@ -183,12 +214,12 @@
     const viewer = document.createElement('dialog');
     viewer.className = 'viewer';
     viewer.setAttribute('aria-label', 'Project photos');
-    const picture = document.createElement('img');
     const caption = document.createElement('p');
     caption.setAttribute('aria-live', 'polite');
     const bar = document.createElement('div');
     bar.className = 'bar';
     let at = 0;
+    let picture;
 
     const iconButton = (name, path, action, className) => {
       const b = document.createElement('button');
@@ -208,15 +239,24 @@
     };
     const show = (i) => {
       at = (i + photos.length) % photos.length;
+      // A new picture each time, so the last photo never lingers above the next one's name.
+      // The small copy is already on the page, so it shows at once. The large one takes over when it arrives.
       const small = one('img', photos[at]);
-      picture.src = photos[at].getAttribute('href');
-      picture.alt = small.alt;
-      caption.textContent = `${one('figcaption', photos[at].parentElement).textContent} (${at + 1} of ${photos.length})`;
+      const large = new Image();
+      const next = new Image();
+      large.addEventListener('load', () => { next.src = large.src; });
+      large.src = photos[at].href;
+      next.src = large.naturalWidth ? large.src : small.currentSrc || small.src;
+      next.alt = small.alt;
+      picture?.remove();
+      bar.before(next);
+      picture = next;
+      caption.textContent = `${one('figcaption', photos[at].parentElement).textContent} (${at + 1}\u00a0of\u00a0${photos.length})`;
     };
-    const next = () => show(at + 1);
+    const forward = () => show(at + 1);
     const back = () => show(at - 1);
-    bar.append(iconButton('Previous photo', 'M20 12H5M11 6l-6 6 6 6', back), caption, iconButton('Next photo', 'M4 12h15M13 6l6 6-6 6', next));
-    viewer.append(iconButton('Close', 'M5 5l14 14M19 5 5 19', () => viewer.close(), 'shut'), picture, bar);
+    bar.append(iconButton('Previous photo', 'M20 12H5M11 6l-6 6 6 6', back), caption, iconButton('Next photo', 'M4 12h15M13 6l6 6-6 6', forward));
+    viewer.append(iconButton('Close', 'M5 5l14 14M19 5 5 19', () => viewer.close(), 'shut'), bar);
     document.body.append(viewer);
 
     photos.forEach((link, i) => link.addEventListener('click', (event) => {
@@ -226,7 +266,7 @@
       viewer.showModal();
     }));
     viewer.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowRight') next();
+      if (event.key === 'ArrowRight') forward();
       if (event.key === 'ArrowLeft') back();
     });
     viewer.addEventListener('click', (event) => { if (event.target === picture || event.target === viewer) viewer.close(); });
@@ -235,7 +275,7 @@
     viewer.addEventListener('touchend', (event) => {
       if (from === null) return;
       const moved = event.changedTouches[0].clientX - from;
-      if (Math.abs(moved) > 50) (moved < 0 ? next : back)();
+      if (Math.abs(moved) > 50) (moved < 0 ? forward : back)();
     });
   }
 })();

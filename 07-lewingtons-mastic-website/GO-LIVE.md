@@ -9,18 +9,43 @@ The old site stays untouched until step 3, and it can be brought back afterwards
 
 The owner needs to:
 
-- [ ] Read all three pages and approve the wording, above all the services listed and the area covered
+- [ ] Read all three pages and approve the wording
+- [ ] Tick the jobs he really does. **His current site does not list any, so these were written for him.**
+      Delete the rest from `services.html`, and from the three service boxes on `index.html`
+  - Commercial projects
+    - [ ] Around windows, doors and entrances
+    - [ ] Between cladding panels
+    - [ ] Movement joints in walls and floors
+    - [ ] Washrooms, kitchens and serving counters
+    - [ ] Everything "from outside joints to the final fit-out"
+  - Domestic work
+    - [ ] Around baths, basins and shower trays
+    - [ ] Between shower screens and tiles
+    - [ ] Along worktops and splashbacks
+    - [ ] Around window and door frames
+  - Housing and apartments
+    - [ ] Bathrooms and kitchens in each home
+    - [ ] Windows, doors and balconies
+    - [ ] Movement joints in brickwork
+    - [ ] Shared halls and stairs
+    - [ ] New homes, "inside and out"
+- [ ] Say which towns or counties he works in. The site says only Essex. Add his answer under
+      "Contact details" on the home and Services pages: "We work in ..."
 - [ ] Read his phone number out loud, so it can be checked against the site
-- [ ] Confirm he may show each project photo, including the one with two people working in a restaurant
+- [ ] Confirm that every project photo is his to use, above all the period bathroom, and that the two
+      people working in the restaurant photo do not mind being shown
 - [ ] Agree how long enquiries are kept. The privacy notice says 12 months
 - [ ] In Wix, open **Premium Subscriptions** and write down what is there (website plan, domain,
       Google email). Check that automatic renewal is on for the domain and the email
 
 Decide whose Netlify account to use. The free plan is enough for a site this size, but it has a
 monthly allowance shared by every site on the account, and if that runs out they all go offline.
-Give this site its own account, or share only with quiet sites. If you ever see a small
-"Powered by Netlify" badge on the pages, it can be switched off under **Project configuration >
-General**. Free accounts opened since 30 October 2026 need the $9 a month plan to do that.
+It is best to give this site its own account, opened with `info@lewingtonsmastic.com`: Netlify then
+sends enquiries to that address straight away. Otherwise, share only with quiet sites.
+
+If you ever see a small "Powered by Netlify" badge on the pages, it can be switched off under
+**Project configuration > General**. Free accounts opened since 30 October 2026 need the $9 a month
+plan to do that.
 
 ## 1. Put the site on Netlify
 
@@ -37,8 +62,10 @@ The site now has a temporary address ending in `.netlify.app`.
 ## 2. Test the form before anyone else can use it
 
 1. Under **Forms**, add an email notification to `info@lewingtonsmastic.com`.
-2. Netlify sends that address a message. The owner must open it and select **Confirm**.
-   **Until he does, no enquiries are emailed to him.**
+2. If the account was opened with that address, there is nothing to confirm. Otherwise Netlify sends it
+   a message, and the owner must open it and select **Confirm**. **Until he does, no enquiries are
+   emailed to him.** If Netlify says the address must belong to a team member, this account cannot
+   confirm outside addresses yet. Use an account opened with `info@lewingtonsmastic.com` instead.
 3. On a phone, open the temporary address in a private window and send a request.
 4. Check that it arrives, that it is not in spam, and that pressing Reply writes to the customer.
    Add `formresponses@netlify.com` to his contacts.
@@ -64,7 +91,7 @@ short time while the new certificate is made.
 
    Edit the existing `www` record. If Wix will not save the edit, add the new one and then delete the
    old one.
-5. **Leave the MX and TXT records alone. They run the email.** Do not change the nameservers, do not
+5. **Leave the existing MX and TXT records alone. They run the email.** Do not change the nameservers, do not
    transfer or disconnect the domain, and do not cancel anything.
 
 ## 4. Check it
@@ -74,8 +101,11 @@ short time while the new certificate is made.
 - [ ] Email still arrives and still sends
 - [ ] One more test through the form arrives
 - [ ] `npm run score -- https://www.lewingtonsmastic.com` shows 100 for SEO on every line
-- [ ] In [Google Search Console](https://search.google.com/search-console), submit
-      `https://www.lewingtonsmastic.com/sitemap.xml`
+- [ ] In [Google Search Console](https://search.google.com/search-console), select **Add property**, choose
+      **Domain** and enter `lewingtonsmastic.com`. Google shows a TXT record that proves he owns the site.
+      In Wix, open **Manage DNS Records** and add it as a **new** TXT record. Do not edit the ones already
+      there, and leave the new one in place for good. If Google cannot find it yet, try **Verify** again the
+      next day. Then submit `https://www.lewingtonsmastic.com/sitemap.xml`
 
 ## If something goes wrong
 
@@ -95,5 +125,10 @@ short time while the new certificate is made.
 - [ ] Set up a free Google Business Profile, which decides much of what people see when they search for
       a local trade. Google asks for the address to be hidden there if customers do not visit it.
       It must stay on the website, because company law requires it
-- [ ] Look at the Spam list under **Forms** in Netlify once a month, in case a real customer is in it
-- [ ] Delete old enquiries from Netlify twice a year, to keep the promise in the privacy notice
+
+## Every month
+
+- [ ] Look at the Spam list under **Forms** in Netlify, in case a real customer is in it
+- [ ] Delete enquiries from people who did not become customers and were last in touch 11 months ago or
+      more. Delete them in Netlify (the main list and Spam) and in the email account (inbox, sent and bin).
+      This keeps the 12-month promise in the privacy notice

@@ -191,6 +191,15 @@ for (const page of pages) {
 }
 
 check(docs['index.html'].all('form').length === 1, 'index.html', 'the email form is missing');
+// Netlify keeps one list of boxes per form name, so the copies on different pages have to match
+const copies = {};
+for (const page of pages) {
+  for (const f of docs[page].all('form')) {
+    const whole = JSON.stringify(f.attrs) + f.inner;
+    copies[f.attrs.name] ??= { page, whole };
+    check(copies[f.attrs.name].whole === whole, page, `its "${f.attrs.name}" form differs from the one in ${copies[f.attrs.name].page}, so Netlify would lose some answers`);
+  }
+}
 check(docs['index.html'].all('a').some((a) => a.attrs.href?.startsWith('mailto:')), 'index.html', 'the click-to-email link is missing');
 
 // Sitemap, robots and redirects

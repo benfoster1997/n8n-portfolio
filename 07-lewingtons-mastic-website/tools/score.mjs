@@ -24,8 +24,10 @@ const argument = process.argv.slice(2).find((a) => /^https?:/.test(a));
 const speed = process.argv.includes('--speed'); // adds the speed score; one run at a time, so slower
 if (speed) categories.push('performance');
 
-const [command, ...prefix] = process.env.LIGHTHOUSE_BIN
-  ? [process.env.LIGHTHOUSE_BIN] : ['npx', '--yes', 'lighthouse@13.9.1'];
+// Windows can't start "npx" directly, so run npm's own copy of it through Node where there is one
+const npx = process.env.npm_execpath?.replace(/npm-cli\.js$/, 'npx-cli.js');
+const [command, ...prefix] = process.env.LIGHTHOUSE_BIN ? [process.env.LIGHTHOUSE_BIN]
+  : [...(npx?.endsWith('npx-cli.js') ? [process.execPath, npx] : ['npx']), '--yes', 'lighthouse@13.9.1'];
 
 const folder = await mkdtemp(join(tmpdir(), 'score-'));
 const preview = argument ? null : await start({ quiet: true });
@@ -40,8 +42,10 @@ async function run(page, screen) {
     `--screenEmulation.deviceScaleFactor=${screen.dpr}`,
     screen.mobile ? '--screenEmulation.mobile' : '--no-screenEmulation.mobile'];
   if (!screen.mobile) args.push('--throttling.rttMs=40', '--throttling.throughputKbps=10240', '--throttling.cpuSlowdownMultiplier=1');
-  await new Promise((done) => { execFile(command, args, { timeout: 180000 }, done); });
-  const report = JSON.parse(await readFile(file, 'utf8'));
+  const trouble = await new Promise((done) => { execFile(command, args, { timeout: 180000 }, done); });
+  const written = await readFile(file, 'utf8').catch(() => '');
+  if (!written) throw new Error((trouble?.message || 'no report').trim().split('\n').pop());
+  const report = JSON.parse(written);
   const failed = Object.values(report.categories).flatMap((c) => c.auditRefs)
     .filter((r) => r.weight > 0 && report.audits[r.id].score !== null && report.audits[r.id].score < 0.9)
     .map((r) => r.id);
@@ -67,5 +71,7 @@ for (const r of results) {
     ...r.scores.map((s) => String(s).padEnd(14)), r.failed.join(', ')].join(' '));
 }
 const seo = results.every((r) => r.scores[0] === 100);
-console.log(seo ? '\nSEO is 100 on every page and every screen.' : '\nSEO is NOT 100 everywhere.');
+const low = results.some((r) => r.scores[0] < 100);
+console.log(seo ? '\nSEO is 100 on every page and every screen.' : low ? '\nSEO is NOT 100 everywhere.'
+  : '\nNo verdict: Lighthouse could not measure every page. The reason is beside each one. It needs Chrome.');
 process.exitCode = seo ? 0 : 1;

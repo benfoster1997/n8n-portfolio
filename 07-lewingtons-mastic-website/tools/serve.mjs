@@ -62,7 +62,15 @@ export async function resolveFile(path) {
 export async function start({ port = 0, quiet = false, forms = 'on' } = {}) {
   const enquiries = [];
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
+    let url;
+    try {
+      url = new URL(req.url, 'http://localhost');
+      decodeURIComponent(url.pathname);
+    } catch { // a mangled address, such as /%
+      res.writeHead(400);
+      res.end();
+      return;
+    }
     const { redirects, headers } = readRules();
     const send = (status, body, extra = {}) => {
       for (const rule of headers) {

@@ -8,7 +8,7 @@ commercial look. It is not live yet: the owner needs to approve it first.
 |---|---|
 | Click his email to contact him | A full-width section with the address in large type. Clicking it opens a message with prompts for the job. There is also an "Email us" button at the top and an email button in the phone header |
 | Customers type their own email to be contacted | "Enquire now": one box and one button. Name, phone and job details are optional |
-| Realistic commercial buildings | Real photographs of office buildings behind the opening section, the email section and the Services page. The owner's own project photos show his work |
+| Realistic commercial buildings | Real photographs of commercial buildings behind the opening section, the email section and the Services page. The owner's own project photos show his work |
 | 100 for SEO on any device | Lighthouse gives 100 for SEO, accessibility and best practices on all three public pages, at seven screen sizes from a small phone to 4K |
 
 ## See it on your computer
