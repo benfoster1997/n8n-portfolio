@@ -207,6 +207,8 @@ textarea{min-height:116px;padding-block:14px;resize:vertical}
 /* With the extra boxes open, the send button moves from beside the email box to the end */
 form:has(.more[open]) .ask{grid-template-columns:1fr}
 form:has(.more[open]) .ask .btn{display:none}
+/* On a computer the one beside the box comes back once the address has been questioned: the end can be off the screen, and the button in the header does not send */
+@media (min-width:941px) and (min-height:540px){form:has(.more[open]):has([aria-invalid]) .ask .btn{display:inline-flex}}
 .small{margin-top:12px;font-size:16px}
 .small a{padding-block:12px;text-underline-offset:4px}
 .sent{padding:32px;background:var(--charcoal);color:var(--soft)}

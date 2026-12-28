@@ -11,7 +11,11 @@ import { readRules, start } from './serve.mjs';
 
 const root = fileURLToPath(new URL('../site/', import.meta.url));
 const live = 'https://www.lewingtonsmastic.com';
-const business = JSON.parse(readFileSync(new URL('../business.json', import.meta.url), 'utf8'));
+let business;
+try { business = JSON.parse(readFileSync(new URL('../business.json', import.meta.url), 'utf8').trim()); } catch (e) {
+  console.error(`business.json has a typing slip, such as a missing comma or quote mark: ${e.message}`);
+  process.exit(1);
+}
 // Every phone number the site may show, as a phone dials it
 const dial = (n) => `tel:+44${n.replace(/\D/g, '').replace(/^0/, '')}`;
 const allowedTel = new Set(business.phoneNumbersAllowed.map(dial));
@@ -47,6 +51,29 @@ function parse(html) {
   return { bare, tags, all, ids: tags.filter((t) => 'id' in t.attrs).map((t) => t.attrs.id) };
 }
 
+const single = ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'];
+/** The first tag that is broken, or not closed where it should be. Browsers hide these by guessing. */
+function slip(html) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ');
+  const text = html.replace(/<!--[\s\S]*?-->/g, blank)
+    .replace(/(<script\b[^>]*>)([\s\S]*?)(?=<\/script>)/gi, (_, tag, inner) => tag + blank(inner));
+  const line = (at) => text.slice(0, at).split('\n').length;
+  const open = [];
+  for (const { index } of text.matchAll(/<(?=[a-z/!])/gi)) {
+    const rest = text.slice(index);
+    if (/^<!doctype html>/i.test(rest)) continue;
+    const m = rest.match(/^<(\/?)([a-z][a-z0-9]*)(?:\s+[^\s"'<>=/]+(?:=(?:"[^"<>]*"|'[^'<>]*'))?)*\s*(\/?)>/i);
+    if (!m) return `line ${line(index)}: a quote mark or bracket is missing near ${rest.slice(0, 40).split('\n')[0]}`;
+    const name = m[2].toLowerCase();
+    if (!m[1]) { if (!single.includes(name) && !m[3]) open.push({ name, at: line(index) }); continue; }
+    const last = open.pop();
+    if (last?.name !== name) return `line ${line(index)}: </${name}> does not close ${last ? `the <${last.name}> opened on line ${last.at}` : 'anything'}`;
+  }
+  return open.length ? `line ${open.at(-1).at}: <${open.at(-1).name}> is never closed` : '';
+}
+
+/** Is this file in site/ under exactly this name? Netlify minds capital letters, but Windows and Macs don't. */
+const inSite = (path) => existsSync(join(root, path)) && path.replace(/^\//, '').split('/').every((name, i, all) => readdirSync(join(root, ...all.slice(0, i))).includes(name));
 const docs = Object.fromEntries(pages.map((p) => [p, parse(readFileSync(join(root, p), 'utf8'))]));
 const pathOf = (p) => (p === 'index.html' ? '/' : `/${p.replace(/\.html$/, '')}`);
 const fileOf = (path) => (path === '/' ? 'index.html' : `${path.slice(1)}.html`);
@@ -59,6 +86,8 @@ for (const page of pages) {
   const { all, bare, tags, ids } = doc;
   const meta = (key, value) => all('meta').find((m) => m.attrs[key] === value)?.attrs.content?.trim();
   const isHidden = hidden.includes(page);
+  const wrong = slip(readFileSync(join(root, page), 'utf8'));
+  check(!wrong, page, wrong);
 
   // Head
   check(/^<!doctype html>/i.test(bare.trim()), page, 'should start with <!doctype html>');
@@ -122,7 +151,7 @@ for (const page of pages) {
   check(!all('iframe').length, page, 'embeds another page');
   for (const f of files.filter(Boolean)) {
     check(f.startsWith('/') && !f.startsWith('//'), page, `loads something from elsewhere: ${f}`);
-    check(existsSync(join(root, f)), page, `file not found: ${f}`);
+    check(inSite(f), page, `file not found (capital letters count): ${f}`);
   }
 
   // Links
@@ -139,7 +168,7 @@ for (const page of pages) {
     else {
       const [path, id] = href.split('#');
       const target = path ? fileOf(path) : page;
-      if (/\.\w+$/.test(path)) check(existsSync(join(root, path)), page, `link to a missing file: ${href}`);
+      if (/\.\w+$/.test(path)) check(inSite(path), page, `link to a missing file (capital letters count): ${href}`);
       else {
         check(docs[target], page, `link to a missing page: ${href}`);
         if (id && docs[target]) check(docs[target].ids.includes(id), page, `link to a missing section: ${href}`);
@@ -162,6 +191,10 @@ for (const page of pages) {
   const postcodes = text.match(/\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/g) || [];
   check(postcodes.length === flat(text).split(flat(business.address)).length - 1, page, 'shows an address that is not the one in business.json');
   for (const [, n] of text.matchAll(/company number (\d+)/g)) check(business.legalLine.includes(n), page, `a different company number: ${n}`);
+
+  // The menu is written twice in the header: first for computers, then for phones
+  const menus = (bare.match(/<header[\s\S]*?<\/header>/)?.[0].match(/<ul>[\s\S]*?<\/ul>/g) || []).map((m) => m.replace(/\s+/g, ' '));
+  check(menus.length === 2 && menus[0] === menus[1], page, 'the phone menu differs from the computer menu. Both are in the header');
 
   // Facts for search engines
   check(all('script').some((s) => s.attrs.type === 'application/ld+json'), page, 'the facts for search engines are missing');
@@ -226,13 +259,16 @@ for (const r of readRules().redirects) {
 
 // Weight: keeps the site quick on a phone signal
 const kb = (f) => statSync(join(root, f)).size / 1024;
-for (const f of readdirSync(join(root, 'assets/img'))) check(kb(`assets/img/${f}`) < 420, f, `too heavy (${Math.round(kb(`assets/img/${f}`))} KB)`);
+for (const f of readdirSync(join(root, 'assets/img'))) check(kb(`assets/img/${f}`) < 420, f, `too heavy (${Math.round(kb(`assets/img/${f}`))} KB). Save a smaller copy, under 420 KB`);
 for (const f of readdirSync(join(root, 'assets/css'))) check(kb(`assets/css/${f}`) < 60, f, 'stylesheet is getting heavy');
 for (const f of readdirSync(join(root, 'assets/js'))) check(kb(`assets/js/${f}`) < 20, f, 'script is getting heavy');
-for (const f of readdirSync(join(root, 'assets/js'))) {
+for (const f of readdirSync(join(root, 'assets/js')).filter((n) => n.endsWith('.js'))) {
   try { new Script(readFileSync(join(root, 'assets/js', f), 'utf8')); } catch (e) { check(false, f, `the script has a mistake in it: ${e.message}`); }
 }
-const css = readdirSync(join(root, 'assets/css')).map((f) => readFileSync(join(root, 'assets/css', f), 'utf8')).join('\n');
+const css = readdirSync(join(root, 'assets/css')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(root, 'assets/css', f), 'utf8')).join('\n');
+const colours = { charcoal: '#141414', gold: '#b28e2d', white: '#fff', black: '#000', panel: '#1c1b19', line: '#3a362d', 'gold-light': '#d9b75a', soft: '#dad6cc' };
+for (const [c, hex] of Object.entries(colours)) check(new RegExp(`--${c}:\\s*#(?:[0-9a-f]{3}){1,2}\\s*;`, 'i').test(css), 'site.css', `the colour ${c} should be written like this: --${c}:${hex};`);
+check(css.split('{').length === css.split('}').length, 'site.css', 'a { or } is missing');
 for (const m of css.matchAll(/url\(["']?([^"')]+)/g)) check(m[1].startsWith('/') && existsSync(join(root, m[1])), 'css', `file not found or from elsewhere: ${m[1]}`);
 
 // Ask the pages for real, the way a browser would

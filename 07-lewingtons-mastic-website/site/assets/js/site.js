@@ -93,7 +93,7 @@
 
     // One wrong letter means we could never reply, so point out likely slips such as gmial.com
     const common = ['gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'outlook.com',
-      'live.co.uk', 'yahoo.com', 'yahoo.co.uk', 'icloud.com', 'btinternet.com', 'virginmedia.com',
+      'yahoo.com', 'yahoo.co.uk', 'icloud.com', 'btinternet.com', 'virginmedia.com',
       'talktalk.net', 'ntlworld.com'];
     const steps = (a, b) => {
       const row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -111,6 +111,9 @@
     const suggest = (value) => {
       const [name, domain = ''] = value.toLowerCase().split('@');
       if (!name || !domain || common.includes(domain) || ['mail.com', 'ymail.com', 'email.com'].includes(domain)) return '';
+      // The right name with a British ending: gmail.co.uk should be gmail.com, and hotmail.uk should be hotmail.co.uk
+      const twin = ['.co.uk', '.com', '.net'].map((end) => domain.replace(/\.(co\.)?uk$/, end)).find((d) => common.includes(d));
+      if (twin) return value.slice(0, value.indexOf('@') + 1) + twin;
       const best = common.map((d) => [steps(domain, d), d]).sort((a, b) => a[0] - b[0])[0];
       return best[0] <= 2 ? value.slice(0, value.indexOf('@') + 1) + best[1] : '';
     };
@@ -139,6 +142,7 @@
     // Every message has to be seen, together with the box it is about if the screen is tall enough for both.
     // If any of it is off the screen, or nearly, bring it to the middle (or its first line to the top, if it is too tall).
     const showMessage = (message, both = message) => {
+      if (window.visualViewport?.scale > 1.05) return message.scrollIntoView(); // zoomed in with two fingers: only part of the window is on the screen
       const fits = (part) => part.offsetHeight < innerHeight - 100;
       const part = fits(both) ? both : message;
       const { top, bottom } = part.getBoundingClientRect();
@@ -154,7 +158,7 @@
       if (sending) return;
       if (touch) document.activeElement.blur(); // put the phone's keyboard away: it covers the messages
       failed.hidden = true;
-      email.value = email.value.trim();
+      email.value = email.value.replace(/^[^<>]*<([^<>]+@[^<>]+)>[^<>]*$/, '$1').trim(); // mail programs copy an address as Bob <bob@example.com>
       const address = email.value;
       const wrong = wrongWith(address);
       const slip = suggest(address) && (queried !== address || tooSoon(event)); // ask once, then send it as typed
@@ -207,10 +211,15 @@
 
     // "Request contact" puts the cursor in the email box, once the browser has jumped to the form.
     // Not on touch screens, where the keyboard would jump up and cover the page.
-    if (!touch) {
-      for (const link of all('a[href="#enquire"]')) {
-        link.addEventListener('click', () => setTimeout(() => email.focus({ preventScroll: true })));
-      }
+    for (const link of all('a[href="#enquire"]')) {
+      link.addEventListener('click', () => {
+        if (!sent.hidden) { // after a thank-you: the address had a slip in it, or they have another job
+          complain('');
+          sent.hidden = true;
+          form.hidden = false;
+        }
+        if (!touch) setTimeout(() => email.focus({ preventScroll: true }));
+      });
     }
   }
 

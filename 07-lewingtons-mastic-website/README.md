@@ -36,12 +36,14 @@ The pages are plain HTML in `site/`. There is no build step, so what you edit is
 |---|---|
 | Wording | The page in `site/`: `index.html`, `services.html` or `privacy.html` |
 | Phone number | Find and replace `07956 042718` and `+447956042718` in every page in `site/` and in `business.json` |
+| Email address | Find and replace `info@lewingtonsmastic.com` in every page in `site/` and in `business.json`. **Then change it in Netlify too**, as in step 2 of [GO-LIVE.md](GO-LIVE.md), or enquiries from the form still go to the old address |
 | Address or company details | Every page in `site/` (the two descriptions at the top of `index.html` also name the town), and `business.json` |
+| The menu | The top of every page in `site/`. It is written there twice: first for computers, then for phones |
 | Colours, sizes and spacing | `site/assets/css/site.css`. The brand colours are at the top |
-| A photo | Add the new one to `site/assets/img/` **under a new file name**, then change `src`, `srcset` (browsers choose from this first), `width`, `height` and `alt` in the page, and in Our Projects the link around the photo. Phones keep the old picture for a year if the name stays the same |
+| A photo | Save a copy about 1,600 pixels along the longer side, or smaller if it is still over 420 KB. Add it to `site/assets/img/` **under a new file name**, then change `src`, `srcset` (browsers choose from this first), `width`, `height` and `alt` in the page, and in Our Projects the link around the photo. Phones keep the old picture for a year if the name stays the same |
 
 The phone number, address, header and footer appear on every page. `npm test` tells you if one
-was missed.
+was missed. It cannot see how a page looks, so after any change look down every page as well.
 
 ## Checks
 
@@ -77,7 +79,7 @@ building photos behind the headings are from Pexels, which allows free commercia
 | Home page, email section | [Building in shadow and sunlight](https://www.pexels.com/photo/building-in-shadow-and-sunlight-10220349/) by Francesco Ungaro |
 | Services page, top | [Light in office building](https://www.pexels.com/photo/light-in-office-building-19954875/) by Carsten Ruthemann |
 
-They are background pictures, not Lewingtons Mastic's work, and the footer of every page says so.
+They do not show Lewingtons Mastic's work, and the footer of every page says so.
 Do not add stock photos to Our Projects.
 
 The fonts are Saira and a trimmed copy of Raleway, both under the SIL Open Font License. The
