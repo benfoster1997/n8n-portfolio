@@ -155,7 +155,6 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .viewer button{flex:none;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;background:var(--gold);color:var(--charcoal);cursor:pointer}
 .viewer button:hover{background:var(--gold-light)}
 .viewer .shut{position:absolute;right:0;top:0;z-index:1}
-html:has(.viewer[open]){overflow:hidden} /* the page keeps its place behind the photo */
 
 /* ---------- 9 Click to email ---------- */
 .mail{position:relative;isolation:isolate;overflow:hidden;padding-block:clamp(76px,8.6vw,150px)}
@@ -399,8 +398,9 @@ form:has(.more[open]) .ask .btn{display:none}
 @keyframes run{from{clip-path:inset(0 100% 0 0 round 0 5px 5px 0)}to{clip-path:inset(0)}}
 
 /* ---------- 17 Special cases ---------- */
-/* While the phone menu is open, the page behind it stays put */
-@media (max-width:940px) and (scripting:enabled){html:has(.menu[open]){overflow:hidden}}
+/* The page behind an open photo or menu stays put. Keeping the scrollbar's space stops it jumping sideways */
+html:has(.viewer[open]){overflow:hidden;scrollbar-gutter:stable}
+@media (max-width:940px) and (scripting:enabled){html:has(.menu[open]){overflow:hidden;scrollbar-gutter:stable}}
 /* Without JavaScript the menu can't close itself, so it scrolls away with the page instead */
 @media (max-width:940px) and (scripting:none){.top{position:relative}}
 /* Very short windows, such as a phone held sideways: the header scrolls away to leave room */
