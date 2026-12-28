@@ -58,7 +58,9 @@ or footer that differs between pages, a form Netlify would not recognise, a mist
 and anything that would hide the site from Google or contact another company's server.
 
 `npm run score` needs Chrome and Node.js 22.19 or newer. Netlify's preview links are hidden from
-Google on purpose, so they can never score 100 for SEO: score the real address instead.
+Google on purpose, so they can never score 100 for SEO: score the real address instead. On a free
+Netlify account, best practices can show 92 there instead of 100. The cause is the script for
+Netlify's badge, and [GO-LIVE.md](GO-LIVE.md) says how to switch it off.
 
 ## How it is built
 

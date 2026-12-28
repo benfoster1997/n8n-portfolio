@@ -52,9 +52,10 @@ month would take the site offline until the next billing month, unless you pay f
 several changes together and publish them once. On GitHub, edit on a branch and merge it into `main`
 when everything is done.
 
-If you ever see a small "Powered by Netlify" badge on the pages, it can be switched off under
-**Project configuration > General**. Free accounts opened since 30 October 2026 need the $9 a month
-plan to do that.
+Netlify also adds a "Powered by Netlify" badge to new sites on free accounts. This site's security
+settings stop it from showing, but its script lowers the "best practices" score from 100 to 92. The SEO
+score does not change. To switch the badge off, open **Project configuration > General**. Free accounts
+opened since 30 October 2026 need the $9 a month plan to do that.
 
 Netlify is changing its screens, and a new account will probably have the new ones. Some names in this
 guide are different there:
