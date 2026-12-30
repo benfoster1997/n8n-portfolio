@@ -2,8 +2,9 @@
 //
 // Copies the parts of Netlify this site relies on: extensionless addresses, _redirects,
 // _headers, the 404 page, compression, and a pretend form inbox. Anything you see working
-// here should work once it is live. The one thing it can't prove is that Netlify's own form
-// detection is switched on, so send a real test enquiry after go-live (see GO-LIVE.md).
+// here should work once it is live. Two things it can't prove: that Netlify's own form detection is
+// switched on, and that its spam filter lets a request through. So send a real test enquiry after
+// go-live, and after any change to how the form is sent (see GO-LIVE.md).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';

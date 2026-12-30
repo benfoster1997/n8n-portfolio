@@ -223,7 +223,7 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .contact .big{font-size:clamp(34px,4.3vw,68px);letter-spacing:-.015em}
 .contact .mid{font-size:clamp(20px,2vw,32px)}
 /* If someone enlarges the text, long addresses wrap instead of running off the side or onto the bright wall */
-.contact .mid,.address,.note,.extra,.sent strong{overflow-wrap:anywhere}
+.contact .mid,.address,.note,.extra,.sent,.hero.short p{overflow-wrap:anywhere}
 .mail h2,.address{max-width:calc(17.3vw + var(--w)/2 + 16px)}
 .contact address{margin-top:4px;font-size:18px;line-height:1.55}
 .lead{margin-bottom:20px;font-size:clamp(18px,1.35vw,21px)}
@@ -260,7 +260,7 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
 .sent h3{margin-bottom:10px;font-size:28px}
 .sent h3 span{display:block}
 .sent p+p{margin-top:12px}
-.sent a,.nb{white-space:nowrap}
+.sent a[href^="tel"],.nb{white-space:nowrap}
 .send{grid-column:1/-1;margin-top:clamp(40px,4.4vw,72px);padding-top:clamp(24px,2.4vw,36px);border-top:2px solid var(--charcoal)}
 .send h3{color:var(--charcoal);font-size:clamp(24px,2vw,32px)}
 .send p{margin:10px 0 18px}

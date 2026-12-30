@@ -224,10 +224,16 @@
       for (const part of [...buttons, progress]) part.textContent = 'Sending…';
       let arrived = false;
       try {
-        const reply = await fetch('/', {
+        // The same address and headers as when a browser sends a form itself. Sent to '/' without the last two
+        // headers, every test went to Netlify's Spam list
+        const reply = await fetch(form.action, {
           method: 'POST',
           signal: AbortSignal.timeout?.(20000), // a stalled connection must not say "Sending…" for ever
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Upgrade-Insecure-Requests': '1',
+          },
           body: new URLSearchParams(new FormData(form)).toString(),
         });
         arrived = reply.ok;
@@ -338,8 +344,13 @@
     viewer.addEventListener('close', (event) => { tapped = event.timeStamp; });
     addEventListener('click', (event) => {
       const again = event.timeStamp - tapped < 500 && Math.hypot(event.clientX - spot[0], event.clientY - spot[1]) < 40;
-      if (!again) spot = [event.clientX, event.clientY];
-      else { event.preventDefault(); event.stopPropagation(); }
+      if (again) {
+        event.preventDefault();
+        event.stopPropagation();
+      } else {
+        spot = [event.clientX, event.clientY];
+        tapped = -1000; // any other press, such as "Next photo", ends that moment
+      }
     }, true);
     let from = null;
     viewer.addEventListener('touchstart', (event) => { from = event.touches.length === 1 ? event.touches[0].clientX : null; }, { passive: true });

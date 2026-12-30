@@ -13,7 +13,7 @@ The old site stays untouched until step 3, and it can be brought back afterwards
       Dolphin Square or Sloane Street, a project he may not show, the work he does not do, the areas he
       covers, a VAT number
 - [ ] Ring the phone number on the site once, to be sure that it is his
-- [ ] Someone reads `info@lewingtonsmastic.com` every day, because every enquiry goes there
+- [ ] Someone reads `info@lewingtonsmastic.com` every day, because enquiries are emailed there
 - [ ] His Nextdoor, Facebook and any other pages match the new wording, phone number and email address.
       Contractors will look him up
 - [ ] Check the privacy notice. It says enquiries are deleted after 12 months, and that only Netlify,
@@ -79,9 +79,17 @@ look down every page, above all if you have edited anything.
    a message, and the owner must open it and select **Confirm**. **Until he does, no enquiries are
    emailed to him.** If Netlify says the address must belong to a team member, this account cannot
    confirm outside addresses yet. Use an account opened with `info@lewingtonsmastic.com` instead.
-3. On a phone, open the temporary address in a private window and send a request.
-4. Check that it arrives, that it is not in spam, and that pressing Reply writes to the customer.
-   Add `formresponses@netlify.com` to his contacts.
+3. On a phone, open the temporary address in a private window and send a request. Use a real email
+   address and, under **Add project and tender details**, a proper sentence: Netlify's spam filter sets
+   made-up tests aside.
+4. Check that it arrives by email, that it is not among the junk mail, and that pressing Reply writes to
+   the customer. Add `formresponses@netlify.com` to his contacts.
+
+   If no email comes, open **Forms** in Netlify and select `contact-request`. A menu above the list
+   switches it from verified submissions to spam. If the request is in the Spam list, tick it and select
+   **Mark as verified**. If it is in the main list, the form works but the emails do not: check points
+   1 and 2 above. Then send another request a little later. **Do not go on to step 3 until one has arrived
+   by email.**
 5. Tap the email address and the phone number on a phone, and click them on a computer.
 
 ## 3. Point the web address at the new site
@@ -146,6 +154,12 @@ short time while the new certificate is made.
   publish again.
 - **Email:** compare the MX and TXT records with the file you exported and put back anything missing.
 
+## Every week
+
+- [ ] Look at the Spam list under **Forms** in Netlify. The filter sometimes catches a real customer, it
+      cannot be turned off, and **nobody gets an email about what it catches**. Tick a real one, select
+      **Mark as verified** and reply the same day. In the first month, look every working day
+
 ## After 30 days without trouble
 
 - [ ] Look through the old enquiries, contacts and chats in the Wix dashboard and save any worth keeping.
@@ -157,7 +171,6 @@ short time while the new certificate is made.
 
 ## Every month
 
-- [ ] Look at the Spam list under **Forms** in Netlify, in case a real customer is in it
 - [ ] Delete enquiries from people who did not become customers and were last in touch 11 months ago or
       more. Delete them in Netlify (the main list and Spam) and in the email account (inbox, sent and bin).
       This keeps the 12-month promise in the privacy notice
