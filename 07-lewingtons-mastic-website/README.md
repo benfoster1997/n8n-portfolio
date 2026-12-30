@@ -88,7 +88,11 @@ Netlify's badge, and [GO-LIVE.md](GO-LIVE.md) says how to switch it off.
   the top) or `joint` (the model).
 - **No cookies, no tracking and nothing loaded from other companies.** The privacy notice says so,
   so check it again if you ever add analytics, a map or a video.
-- **Enquiries go through Netlify Forms.** There is no server or database to look after.
+- **Enquiries go through Netlify Forms.** There is no server or database to look after. Its spam filter
+  cannot be turned off, and it dislikes wording that is the same in every request: with a hidden subject
+  line in the form it set aside 14 of 15 tests, and without one 4 of 10. So the subject line is set in
+  Netlify, not in the form. A customer is not told when a request is set aside, so look at the Spam list
+  as [GO-LIVE.md](GO-LIVE.md) says.
 
 ## Photos and fonts
 

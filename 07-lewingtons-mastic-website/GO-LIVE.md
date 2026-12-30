@@ -74,7 +74,9 @@ look down every page, above all if you have edited anything.
 
 ## 2. Test the form before anyone else can use it
 
-1. Under **Forms**, add an email notification to `info@lewingtonsmastic.com`.
+1. Under **Forms**, add an email notification to `info@lewingtonsmastic.com`. Give it the subject line
+   `Quotation request from the website (%{submissionId})`. The code becomes a number, so that every
+   enquiry is a separate email.
 2. If the account was opened with that address, there is nothing to confirm. Otherwise Netlify sends it
    a message, and the owner must open it and select **Confirm**. **Until he does, no enquiries are
    emailed to him.** If Netlify says the address must belong to a team member, this account cannot

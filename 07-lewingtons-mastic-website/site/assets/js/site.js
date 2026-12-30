@@ -224,8 +224,8 @@
       for (const part of [...buttons, progress]) part.textContent = 'Sending…';
       let arrived = false;
       try {
-        // The same address and headers as when a browser sends a form itself. Sent to '/' without the last two
-        // headers, every test went to Netlify's Spam list
+        // The same address and headers as when a browser sends a form itself, so that Netlify's spam filter has no
+        // reason to treat the two differently
         const reply = await fetch(form.action, {
           method: 'POST',
           signal: AbortSignal.timeout?.(20000), // a stalled connection must not say "Sending…" for ever

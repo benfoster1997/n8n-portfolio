@@ -227,7 +227,7 @@ for (const page of pages) {
     check(f.attrs.method?.toUpperCase() === 'POST' && f.attrs['data-netlify'] === 'true' && f.attrs.name, page, 'Netlify would not recognise the form');
     check(f.attrs['netlify-honeypot'] && names.includes(f.attrs['netlify-honeypot']), page, 'the form has no spam trap');
     check(names.includes('form-name') && f.inner.includes(`name="form-name" value="${f.attrs.name}"`), page, 'the form does not say its own name');
-    check(names.includes('subject'), page, 'enquiry emails would have no subject line');
+    check(!names.includes('subject'), page, "a hidden subject line makes Netlify's spam filter set enquiries aside. Set it in Netlify instead: step 2 of GO-LIVE.md");
     const email = fields.find((x) => /\bname="email"/.test(x)) || '';
     check(/type="email"/.test(email) && /\brequired\b/.test(email) && /autocomplete="email"/.test(email), page, 'the email box should be required and offer to autofill');
     check(docs[fileOf(f.attrs.action || '')], page, `the form's thank-you page is missing: ${f.attrs.action}`);
