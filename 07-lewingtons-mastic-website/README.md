@@ -6,9 +6,14 @@ commercial look. It is not live yet: the owner needs to approve it first.
 
 | What the owner asked for | Where it is |
 |---|---|
-| Click his email to contact him | A full-width section with the address in large type. Clicking it opens a message with prompts for the job. There is also an "Email us" button at the top and an email button in the phone header |
-| Customers type their own email to be contacted | "Enquire now": one box and one button. Name, phone and job details are optional |
+| A specialist contractor | The wording is about specifications, programmes and sealant packages. The Services page has the typical scope of each package, the steps from tender to handover, and technical questions |
+| "Commercial Refurbishment & Fit-Out" and "Residential Developments" | The names of the second and third services, on every page |
+| Dolphin Square and Sloane Street | First in Our Projects, and named under About us. Each stands on a drawing until his photo arrives |
+| A prominent "Request a quotation" button | At the top of both main pages, and in sight as you scroll: in the header on computers and tablets, and at the bottom of the screen on phones until you reach the form. The form has optional boxes for the project, the package and the tender return date |
+| Click his email to contact him | A full-width section with the address in large type. Clicking it opens a message with prompts for a tender enquiry. There is also an "Email us" button at the top and an email button in the phone header |
+| Customers type their own email to be contacted | "Request a quotation": one box and one button. Everything else is optional |
 | Realistic commercial buildings | Real photographs of commercial buildings behind the opening section, the email section and the Services page. The owner's own project photos show his work |
+| A 3D design | The building at the top of the home page shifts in 3D as you move the mouse or scroll. Below it, a 3D model of a sealed joint can be turned, tilted, opened and closed |
 | 100 for SEO on any device | Lighthouse gives 100 for SEO, accessibility and best practices on all three public pages, at seven screen sizes from a small phone to 4K |
 
 ## See it on your computer
@@ -35,15 +40,20 @@ The pages are plain HTML in `site/`. There is no build step, so what you edit is
 | To change | Edit |
 |---|---|
 | Wording | The page in `site/`: `index.html`, `services.html` or `privacy.html` |
-| Phone number | Find and replace `07956 042718` and `+447956042718` in every page in `site/` and in `business.json` |
-| Email address | Find and replace `info@lewingtonsmastic.com` in every page in `site/` and in `business.json`. **Then change it in Netlify too**, as in step 2 of [GO-LIVE.md](GO-LIVE.md), or enquiries from the form still go to the old address |
-| Address or company details | Every page in `site/` (the two descriptions at the top of `index.html` also name the town), and `business.json` |
+| Phone number | Find and replace `07956 042178` and `+447956042178` in every page in `site/` and in `business.json` |
+| Email address | Find and replace `info@lewingtonsmastic.com` in every page in `site/` and in `business.json`. **Then change it in Netlify too**, as in step 2 of [GO-LIVE.md](GO-LIVE.md), or enquiries from the form still go to the old address. If the new address is longer, make the type smaller under `.address` in `site.css`: for 28 letters, change 12.9 to 14.6 and 13 to 14.7 |
+| Address or company details | Every page in `site/` (in `index.html`, the two descriptions at the top and "About us" also name the town), and `business.json`. If the company is VAT registered, add "VAT number GB ..." at the end of the company line in the footer of every page |
+| The work he does | The "Typical scope" lists in `services.html`. The sentences above those lists and the three service boxes on `index.html` name some of the same work, so change those too |
+| The areas he covers | Add `<p class="lead">We work in ...</p>` straight after the "Contact details" heading in `index.html` and `services.html`. The titles Google shows for both pages say "Essex & London" |
 | The menu | The top of every page in `site/`. It is written there twice: first for computers, then for phones |
 | Colours, sizes and spacing | `site/assets/css/site.css`. The brand colours are at the top |
-| A photo | Save a copy about 1,600 pixels along the longer side, or smaller if it is still over 420 KB. Add it to `site/assets/img/` **under a new file name**, then change `src`, `srcset` (browsers choose from this first), `width`, `height` and `alt` in the page, and in Our Projects the link around the photo. Phones keep the old picture for a year if the name stays the same |
+| A photo | Save a **JPG** copy about 1,600 pixels along the longer side, or smaller if it is still over 420 KB. Most browsers cannot show the HEIC photos that iPhones take. Add it to `site/assets/img/` **under a new file name without spaces**, then change `src`, every name in `srcset` (browsers choose from this first), `width`, `height` and `alt` in the page, and in Our Projects the link around the photo. Behind the headings, choose a dark photo, because the words lie on it, and delete the `<source>` line above it, or phones and tablets keep the old one. Phones can keep the old picture for a day if the name stays the same |
+| Dolphin Square and Sloane Street, once the photos arrive | In Our Projects, copy a whole `<figure class="tile two">` and paste it in place of the `<article>` with the project's name. Change its photo as in the row above, the link too, and its `alt` and caption, for example "Dolphin Square, Pimlico". Wide photos fit best. For a tall one, write `class="tile two high"` to keep the top of the building |
+| A project he may not show | Do not just delete it from Our Projects, because that leaves a hole. Put another of his photos in its place. Do the same beside the services on `index.html` and `services.html` (landmark building, staircase, apartments) and beside "About us" (office). Then delete the old files (`project-...`, and `service-...` or `about-...`) from `site/assets/img/`, because anyone can still open them: `npm test` names any page that still uses one. If it is Dolphin Square or Sloane Street, take its name out of "About us" too. If the wide photo then shows mostly sky, take the word `high` out of its `class` |
 
 The phone number, address, header and footer appear on every page. `npm test` tells you if one
-was missed. It cannot see how a page looks, so after any change look down every page as well.
+was missed, or if a photo is in a format that most browsers cannot show. It cannot see how a page
+looks, so after any change look down every page as well.
 
 ## Checks
 
@@ -54,8 +64,9 @@ npm run score -- https://www.lewingtonsmastic.com   # the same, on the live site
 ```
 
 `npm test` looks for dead links, missing titles and descriptions, a phone number, address, header
-or footer that differs between pages, a form Netlify would not recognise, a mistake in the script,
-and anything that would hide the site from Google or contact another company's server.
+or footer that differs between pages, a photo most browsers cannot show, a form Netlify would not
+recognise, a mistake in the script, and anything that would hide the site from Google or contact
+another company's server.
 
 `npm run score` needs Chrome and Node.js 22.19 or newer. Netlify's preview links are hidden from
 Google on purpose, so they can never score 100 for SEO: score the real address instead. On a free
@@ -64,8 +75,17 @@ Netlify's badge, and [GO-LIVE.md](GO-LIVE.md) says how to switch it off.
 
 ## How it is built
 
-- **It works without JavaScript.** The menu, photos and form are plain HTML. The one small script
+- **It works without JavaScript.** The menu, photos and form are plain HTML. One small script, `site.js`,
   adds friendlier form messages, the photo viewer and the moving gold lines.
+- **The 3D is two more small scripts,** and no library. They use the browser's own 3D drawing (WebGL), and
+  are fetched only after the page is ready, so they do not slow it down. `building.js` moves the near parts
+  of the photo at the top further than the far ones. A small grey picture, such as `hero-wide-depth.webp`,
+  tells it which is which, so a new photo there needs a new one: without it the photo simply stays still.
+  `joint.js` draws the model of the joint. If a browser cannot show either, or the visitor has asked for
+  less movement, they see the still photo, and the flat drawing or a model that waits to be moved.
+- **To remove the 3D,** delete the part of `site.js` that starts "3D:". The photo and the drawing stay.
+  To remove only one of them, delete just the `if` block in that part that names `building` (the photo at
+  the top) or `joint` (the model).
 - **No cookies, no tracking and nothing loaded from other companies.** The privacy notice says so,
   so check it again if you ever add analytics, a map or a video.
 - **Enquiries go through Netlify Forms.** There is no server or database to look after.

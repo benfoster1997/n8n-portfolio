@@ -11,9 +11,11 @@
 /* ---------- 1 Fonts and colours ---------- */
 @font-face{font-family:Saira;src:url("/assets/fonts/saira-var.woff2") format("woff2");font-weight:400 800;font-display:swap}
 @font-face{font-family:"LML Text";src:url("/assets/fonts/lml-text-var.woff2") format("woff2");font-weight:400 800;font-display:swap}
-/* Stand-ins cut to the same size, so nothing jumps when the real fonts arrive */
+/* Stand-ins cut to the same size, so nothing jumps when the real fonts arrive. Android has Roboto instead of Arial */
 @font-face{font-family:"Saira stand-in";src:local("Arial Bold"),local("Arial-BoldMT"),local("Liberation Sans Bold");font-weight:600 800;size-adjust:98.1%;ascent-override:115.7%;descent-override:44.7%;line-gap-override:0%}
 @font-face{font-family:"Text stand-in";src:local("Arial"),local("ArialMT"),local("Liberation Sans");size-adjust:106.7%;ascent-override:88.1%;descent-override:21.9%;line-gap-override:0%}
+@font-face{font-family:"Saira on Android";src:local("Roboto-Regular"),local("Roboto Regular"),local("Roboto");font-weight:400 800;size-adjust:104%;ascent-override:109%;descent-override:42%;line-gap-override:0%}
+@font-face{font-family:"Text on Android";src:local("Roboto-Regular"),local("Roboto Regular"),local("Roboto");font-weight:400 800;size-adjust:105%;ascent-override:89.5%;descent-override:22%;line-gap-override:0%}
 @property --run{syntax:"<angle>";inherits:false;initial-value:360deg}
 @property --rest{syntax:"<number>";inherits:false;initial-value:1}
 
@@ -27,8 +29,8 @@
   --head:84px;                                                       /* header height */
   --space:clamp(68px,7.4vw,124px);                                   /* above and below each section */
   --ease:cubic-bezier(.5,.08,.36,1);                                 /* steady trigger, soft finish */
-  --text:"LML Text","Text stand-in",system-ui,sans-serif;
-  --display:Saira,"Saira stand-in",system-ui,sans-serif;
+  --text:"LML Text","Text stand-in","Text on Android",system-ui,sans-serif;
+  --display:Saira,"Saira stand-in","Saira on Android",system-ui,sans-serif;
 }
 
 /* ---------- 2 Basics ---------- */
@@ -40,7 +42,7 @@ ul{list-style:none}
 address{font-style:normal}
 h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.1;color:var(--white);text-wrap:balance}
 h2{font-size:clamp(36px,4vw,64px);line-height:1.06;letter-spacing:-.015em}
-p{text-wrap:pretty}
+p,li,dd{text-wrap:pretty}
 img{display:block;width:100%;height:100%;object-fit:cover}
 a{color:inherit}
 [hidden]{display:none!important}
@@ -59,6 +61,7 @@ a{color:inherit}
 @media (hover:hover){
   .btn:hover{border-color:var(--gold-light);background:var(--gold-light);color:var(--charcoal)}
   .btn.dark:hover{border-color:var(--white);background:var(--white)}
+  .ask .btn:hover,.extra .btn:hover{border-color:var(--black);background:var(--black);color:var(--white)} /* or it would look like another box to fill in */
 }
 .acts{display:flex;flex-wrap:wrap;gap:var(--joint)}
 .tel{display:inline-flex;align-items:center;min-height:48px;color:var(--white);font:600 24px/1 var(--display);text-decoration:underline;text-decoration-color:var(--gold-light);text-decoration-thickness:2px;text-underline-offset:8px}
@@ -74,13 +77,15 @@ a{color:inherit}
 .nav li a{position:relative;display:flex;align-items:center;min-height:48px;color:var(--white);font:600 17px/1 var(--text);text-decoration:none}
 .nav li a::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:3px;background:var(--gold-light);clip-path:inset(0 100% 0 0);transition:clip-path .3s var(--ease)}
 .nav li a:hover::after,.nav .here::after,.nav:not(.live) [aria-current]::after{clip-path:inset(0)}
-.nav .btn{min-height:48px;padding-inline:22px;font-size:17px}
+.nav .btn{min-height:48px;padding:0 22px;font-size:17px;line-height:1}
 .quick,.menu{display:none}
 
 /* ---------- 5 Hero ---------- */
 .hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;min-height:640px;min-height:min(calc(100svh - var(--head)),max(940px,50vw));padding:clamp(36px,8.4vh,120px) var(--gut) clamp(120px,17vh,220px);text-align:center}
 .hero picture{position:absolute;inset:0;z-index:-2}
 .hero picture img{object-position:50% 14%}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}
+.hero canvas.on{opacity:1;transition:none}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(44% 74% at 50% 44%,rgb(20 20 20/.8) 38%,rgb(20 20 20/0) 100%)}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--bead);background:var(--gold)}
 h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,1.5vw,26px)/1.4 var(--text);letter-spacing:0;color:var(--gold-light)}
@@ -97,11 +102,11 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .services::after{content:"";grid-area:1/1/2/5;height:var(--bead);margin-top:var(--tall);background:var(--gold)}
 .card{--h:1;position:relative;grid-row:1;display:flex;flex-direction:column}
 .commercial{grid-column:1/3}
-.domestic{--h:.62;grid-column:3}
-.housing{--h:.8;grid-column:4}
+.fitout{--h:.62;grid-column:3}
+.residential{--h:.8;grid-column:4}
 .card .shot{height:calc(var(--tall)*var(--h));margin-top:calc(var(--tall)*(1 - var(--h)));overflow:hidden}
 .card .words{padding:calc(var(--bead) + 24px) 16px 0 0}
-.card h3{margin-bottom:10px;font-size:clamp(23px,1.75vw,30px);line-height:1.2}
+.card h3{margin:0 -16px 10px 0;font-size:clamp(21px,calc(var(--w)*.0185),30px);line-height:1.2}
 .commercial h3{font-size:clamp(27px,2.3vw,38px)}
 .card h3 a{text-decoration:none}
 .card h3 a::after{content:"";position:absolute;inset:0}
@@ -112,6 +117,36 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .card h3 a:focus-visible{outline:0}
 .card p{max-width:32em}
 .commercial p{font-size:clamp(17px,1.3vw,20px)}
+
+/* ---------- The joint: a flat drawing, which joint.js turns into a 3D model ---------- */
+.joint{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(28px,4vw,72px);align-items:center;padding-bottom:var(--space)}
+.joint p{margin-top:18px;font-size:clamp(17px,1.3vw,20px)}
+.key{margin-top:26px}
+.key dt{display:flex;align-items:center;gap:12px;color:var(--white);font:600 20px/1.3 var(--display)}
+.key dt::before{content:"";flex:none;width:26px;height:18px;background:#7d7a72}
+.key dt.rod::before{width:20px;height:20px;margin-inline:3px;border-radius:50%;background:#e8e4da}
+.key dt.seal::before{border-radius:6px;background:var(--gold-light)}
+.key dd{margin:2px 0 16px 38px}
+/* Never taller than the screen, so that the joint and its sliders are seen together */
+.model{position:relative;overflow:hidden;width:100%;aspect-ratio:1.15;max-height:max(240px,calc(100svh - var(--head) - 24px));background:#26241f}
+.model svg{display:block;width:100%;height:100%}
+@media (max-height:500px){.model svg>path:last-child{display:none}} /* on a short screen the two arrows would be cut in half */
+.model.live{overflow:visible;background:radial-gradient(closest-side at 50% 44%,#38332a,#141414)}
+.model.live svg{visibility:hidden} /* it keeps the room it had */
+.model canvas{position:absolute;inset:0;width:100%;height:calc(100% - 76px);cursor:grab;touch-action:pan-y pinch-zoom}
+.model canvas:active{cursor:grabbing}
+.joint .hint{position:absolute;right:0;top:0;margin:0;color:var(--gold-light);font-size:16px;font-weight:600;pointer-events:none;transition:opacity .4s}
+.joint .used .hint{opacity:0}
+.controls{position:absolute;left:0;right:0;bottom:0;display:grid;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px clamp(14px,2vw,28px)}
+.controls label{margin:0;color:var(--white);font-size:16px;line-height:1.3}
+.controls input{display:block;width:100%;height:44px;min-height:0;margin:0;padding:0;border:0;background:none;accent-color:var(--gold);cursor:pointer;-webkit-appearance:auto;appearance:auto;outline-offset:-2px}
+@media (forced-colors:none){ /* the same slider in every browser */
+  .controls input{-webkit-appearance:none;appearance:none}
+  .controls input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#77705f}
+  .controls input::-moz-range-track{height:4px;border-radius:2px;background:#77705f}
+  .controls input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border:0;border-radius:50%;background:var(--gold-light)}
+  .controls input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--gold-light)}
+}
 
 /* ---------- 7 About: a window set into a gold wall, sealed all round ---------- */
 .about{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));padding-bottom:var(--space)}
@@ -128,7 +163,7 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .projects{padding-bottom:var(--space)}
 .projects,.about,.enquire{scroll-margin-top:32px}
 .projects h2{margin-bottom:clamp(30px,3.4vw,52px);text-align:center}
-.wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:calc(var(--w)*.33) calc(var(--w)*.335) calc(var(--w)*.25) calc(var(--w)*.235);gap:var(--joint)}
+.wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(calc(var(--w)*.31),auto) calc(var(--w)*.335) calc(var(--w)*.33) calc(var(--w)*.25);gap:var(--joint)}
 .tile{position:relative;background:var(--panel)}
 .tile.two{grid-column:span 2}
 .tile.all{grid-column:1/-1}
@@ -141,12 +176,18 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .tile figcaption{position:absolute;left:0;bottom:0;z-index:1;max-width:100%;padding:12px 18px 0 0;background:var(--charcoal);color:var(--white);font:600 17px/1.25 var(--display);pointer-events:none}
 .low img{object-position:50% 100%}
 .high img{object-position:50% 0}
-.right img{object-position:86% 50%}
-.left img{object-position:14% 50%}
+/* A named project still waiting for its photo: the name, on panels with a bead run through the joints */
+.named{display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,2.3vw,36px);background:linear-gradient(0deg,rgb(20 20 20/.8),rgb(20 20 20/0) 45%),url("/assets/img/joints-1.svg") 50%/cover}
+.named.second{background-image:linear-gradient(0deg,rgb(20 20 20/.8),rgb(20 20 20/0) 45%),url("/assets/img/joints-2.svg")}
+.named h3{font-size:clamp(32px,3.7vw,58px);line-height:1.02;letter-spacing:-.015em}
+.named p{margin-top:10px;color:var(--gold-light);font-weight:700}
 /* The bead, run along the two long joints */
 .tile.all::before,.tile.all::after{content:"";position:absolute;left:0;right:0;height:4px;background:var(--gold);pointer-events:none}
 .tile.all::before{bottom:calc(100% + var(--joint)/2 - 2px)}
 .tile.all::after{top:calc(100% + var(--joint)/2 - 2px)}
+
+.next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 32px;margin-top:clamp(28px,3vw,48px);padding-top:clamp(24px,2.4vw,36px);border-top:var(--bead) solid var(--gold)}
+.next h3{font-size:clamp(26px,2.5vw,40px)}
 
 .viewer{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgb(10 10 10/.97);color:var(--white)}
 .viewer[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
@@ -157,6 +198,7 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .viewer button{flex:none;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;background:var(--gold);color:var(--charcoal);cursor:pointer}
 .viewer button:hover{background:var(--gold-light)}
 .viewer .shut{position:absolute;right:0;top:0;z-index:1}
+@media (max-height:480px) and (orientation:landscape){.viewer img{padding:0 72px}.viewer .bar{padding-block:4px max(4px,env(safe-area-inset-bottom))}} /* a phone on its side */
 
 /* ---------- 9 Click to email ---------- */
 .mail{position:relative;isolation:isolate;overflow:hidden;padding-block:clamp(76px,8.6vw,150px)}
@@ -181,7 +223,7 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .contact .big{font-size:clamp(34px,4.3vw,68px);letter-spacing:-.015em}
 .contact .mid{font-size:clamp(20px,2vw,32px)}
 /* If someone enlarges the text, long addresses wrap instead of running off the side or onto the bright wall */
-.contact .mid,.address,.note,.sent strong{overflow-wrap:anywhere}
+.contact .mid,.address,.note,.extra,.sent strong{overflow-wrap:anywhere}
 .mail h2,.address{max-width:calc(17.3vw + var(--w)/2 + 16px)}
 .contact address{margin-top:4px;font-size:18px;line-height:1.55}
 .lead{margin-bottom:20px;font-size:clamp(18px,1.35vw,21px)}
@@ -209,13 +251,22 @@ form:has(.more[open]) .ask{grid-template-columns:1fr}
 form:has(.more[open]) .ask .btn{display:none}
 /* On a computer the one beside the box comes back once the address has been questioned: the end can be off the screen, and the button in the header does not send */
 @media (min-width:941px) and (min-height:540px){form:has(.more[open]):has([aria-invalid]) .ask .btn{display:inline-flex}}
+/* And while the extra boxes are being filled in, the one in the header goes, so that nobody thinks they have sent it */
+body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
 .small{margin-top:12px;font-size:16px}
 .small a{padding-block:12px;text-underline-offset:4px}
 .sent{padding:32px;background:var(--charcoal);color:var(--soft)}
 .sent:focus{outline:0}
 .sent h3{margin-bottom:10px;font-size:28px}
 .sent h3 span{display:block}
-.sent a{white-space:nowrap}
+.sent p+p{margin-top:12px}
+.sent a,.nb{white-space:nowrap}
+.send{grid-column:1/-1;margin-top:clamp(40px,4.4vw,72px);padding-top:clamp(24px,2.4vw,36px);border-top:2px solid var(--charcoal)}
+.send h3{color:var(--charcoal);font-size:clamp(24px,2vw,32px)}
+.send p{margin:10px 0 18px}
+.send p a{text-decoration-thickness:2px;text-underline-offset:4px}
+.send ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px clamp(20px,2.6vw,44px)}
+.send .beads li::before{background:var(--charcoal)}
 .contact .note :focus-visible,.contact .sent a:focus-visible{outline-color:var(--gold-light)}
 
 /* ---------- 11 Footer ---------- */
@@ -245,23 +296,18 @@ form:has(.more[open]) .ask .btn{display:none}
 .job h3{margin:26px 0 10px;font-size:21px;color:var(--gold-light)}
 .beads li{position:relative;padding:5px 0 5px 34px}
 .beads li::before{content:"";position:absolute;left:0;top:calc(5px + .825em - 3px);width:20px;height:6px;border-radius:3px;background:var(--gold)}
-.key{margin-top:22px}
-.key dt{display:flex;align-items:center;gap:12px;font-weight:700}
-.key dt::before{content:"";flex:none;width:26px;height:18px;border:2px solid var(--charcoal);background:#77736a}
-.key dt.rod::before{width:20px;height:20px;margin-inline:3px;border-radius:50%;background:var(--soft)}
-.key dt.seal::before{border-radius:6px;background:#e9c767}
-.key dd{margin:0 0 12px 38px}
-.window.drawing{display:grid;place-items:center;overflow:visible;background:#26241f}
-.window.drawing svg{display:block;width:100%;height:100%}
-.ready{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(32px,5vw,88px);padding-bottom:var(--space)}
-.ready h2{margin-bottom:16px;font-size:clamp(32px,3vw,50px)}
-.ready .beads{margin:18px 0 30px;color:var(--white);font-size:18px}
+.steps{padding-bottom:var(--space)}
+.steps ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px clamp(20px,2.6vw,44px);margin:clamp(28px,3vw,48px) 0 0;padding:0;list-style:none;counter-reset:step}
+.steps li{padding-top:22px;border-top:var(--bead) solid var(--gold);counter-increment:step}
+.steps h3{display:flex;gap:.45em;margin-bottom:10px;font-size:clamp(22px,1.75vw,28px)}
+.steps h3::before{content:counter(step);color:var(--gold-light)}
+.asked{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px clamp(32px,5vw,88px);padding-bottom:var(--space)}
 .asked details{border-top:1px solid var(--line)}
 .asked details:last-child{border-bottom:1px solid var(--line)}
 .asked summary{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:64px;padding:14px 4px 14px 0;color:var(--white);font:600 20px/1.3 var(--display);text-wrap:balance;list-style:none;cursor:pointer}
 .asked summary::after{color:var(--gold-light)}
 .asked summary:hover{color:var(--gold-light)}
-.asked details p{max-width:38em;padding:0 0 22px}
+.asked details p{max-width:42em;padding:0 0 22px}
 
 /* ---------- 13 Text pages: privacy, thank you, page not found ---------- */
 .prose{max-width:calc(42em + 2*var(--gut));margin-inline:auto;padding:64px var(--gut) 104px;font-size:18px}
@@ -280,13 +326,14 @@ form:has(.more[open]) .ask .btn{display:none}
   :root{--head:76px;--joint:10px}
   .top .wrap{width:auto;margin:0;padding-left:var(--gut)}
   .top .logo img{height:52px}
-  .nav{display:none}
+  .nav{margin:0 14px}
+  .nav ul{display:none}
   .quick{display:grid;place-items:center;width:clamp(50px,14vw,68px);color:var(--gold-light)}
   .quick .icon{width:26px;height:26px}
   .quick:hover{color:var(--white)}
   .quick:focus-visible{outline-offset:-6px}
   .menu{display:block}
-  .menu summary{display:grid;place-content:center;gap:7px;width:var(--head);height:100%;background:var(--gold);list-style:none;cursor:pointer}
+  .menu summary{display:grid;place-content:center;gap:7px;width:var(--head);height:100%;background:var(--gold);box-shadow:inset 0 -4px 0 var(--charcoal);list-style:none;cursor:pointer} /* the dark edge keeps the header whole above the gold section */
   .menu summary::-webkit-details-marker{display:none}
   .menu summary:focus-visible{outline-color:var(--charcoal);outline-offset:-7px}
   .menu i{display:block;width:30px;height:3px;background:var(--charcoal);transition:transform .25s,opacity .2s}
@@ -316,18 +363,20 @@ form:has(.more[open]) .ask .btn{display:none}
   .services h2,.commercial{grid-area:auto/1/auto/3}
   .services h2{margin-bottom:-14px}
   .card{grid-row:auto}
-  .domestic,.housing{grid-column:auto}
+  .fitout,.residential{grid-column:auto}
   .card .shot{height:calc(var(--w)*.52);margin-top:0;border-bottom:var(--bead) solid var(--gold)}
   .card+.card .shot{height:calc(var(--w)*.5)}
   .card .words{padding-top:22px}
 
+  .joint{grid-template-columns:minmax(0,1fr);row-gap:28px}
+  .model{aspect-ratio:1.02}
   .slab{padding-block:52px}
   .window{aspect-ratio:.78}
-  .window.drawing{aspect-ratio:1.2}
   .window img{object-position:13% 50%}
 
   .tile figcaption{padding-right:10px}
   .contact .big{font-size:clamp(34px,5.4vw,50px)}
+  .send ul{grid-template-columns:repeat(2,minmax(0,1fr))}
   .contact .mid{font-size:clamp(20px,2.75vw,25px)}
   .extra{grid-template-columns:1fr}
   .foot .wrap{grid-template-columns:auto minmax(0,1fr)}
@@ -340,13 +389,17 @@ form:has(.more[open]) .ask .btn{display:none}
   .hero.short h1{font-size:clamp(38px,8.6vw,72px)}
   .job{column-gap:32px}
   .job .photo{align-self:start;aspect-ratio:.86}
-  .ready{grid-template-columns:minmax(0,1fr);row-gap:64px}
+  .steps ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .asked{grid-template-columns:minmax(0,1fr)}
 }
+@media (min-width:700px) and (max-width:810px){.tile figcaption{padding-right:4px;font-size:15px}}
 
 /* ---------- 15 Phone ---------- */
 @media (max-width:699px){
   .hero .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.9em),1fr))} /* side by side, or stacked if the text is enlarged */
   .hero .acts .btn{min-width:0;padding-inline:4px;font-size:clamp(16px,4.9vw,18px)}
+  .hero .quote{grid-template-columns:minmax(0,1fr)}
+  .hero .quote .btn:first-child{min-height:64px;font-size:clamp(18px,5.4vw,21px)}
   .hero picture{height:138vw}
   .hero p{margin-top:12px}
   .services{display:block}
@@ -354,6 +407,7 @@ form:has(.more[open]) .ask .btn{display:none}
   .card+.card{margin-top:44px}
   .card .shot,.card+.card .shot{height:calc(var(--w)*.76)}
   .card .words{padding-right:0}
+  .card h3{margin-right:0;font-size:23px}
   .about{display:block}
   .slab{margin-inline:calc(-1*var(--gut));padding:56px var(--gut) 136px}
   .slab>*{max-width:none}
@@ -362,7 +416,7 @@ form:has(.more[open]) .ask .btn{display:none}
   .window::before{clip-path:inset(0 0 calc(100% - var(--over) - var(--bead)) 0)}
   .window::after{clip-path:inset(calc(var(--over) + var(--bead)) 0 0 0)}
 
-  .wall{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:calc(var(--w)*.72) calc(var(--w)*.62) calc(var(--w)*.42) calc(var(--w)*.5) calc(var(--w)*.56) calc(var(--w)*.5) calc(var(--w)*.62)}
+  .wall{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(max(172px,calc(var(--w)*.56)),auto)) calc(var(--w)*.42) calc(var(--w)*.72) calc(var(--w)*.62) calc(var(--w)*.5) calc(var(--w)*.56)}
   .tile.two,.tile.all{grid-column:1/-1}
   .tile figcaption{padding:10px 8px 0 0;font-size:16px}
   .viewer .bar{gap:12px}
@@ -379,12 +433,33 @@ form:has(.more[open]) .ask .btn{display:none}
   .contact .big{font-size:clamp(34px,10.6vw,56px)}
   .contact .mid{font-size:clamp(18px,5.6vw,26px)}
   .sent{padding:26px 20px}
+  .send{margin-top:0}
+  .send ul{grid-template-columns:minmax(0,1fr)}
   .foot .wrap{grid-template-columns:minmax(0,1fr);padding-block:44px 52px}
   .foot nav{grid-column:1}
 
+  .next .btn{width:100%}
+  .steps ol{grid-template-columns:minmax(0,1fr);row-gap:30px}
   .job{grid-template-columns:minmax(0,1fr);row-gap:26px}
   .job .photo,.job:nth-child(even) .photo{order:0;aspect-ratio:1.3}
   .prose{padding-block:48px 80px;font-size:17px}
+}
+@media (max-width:270px){.top .logo{flex:0 1 115px;min-width:0}.top .logo img{width:100%;height:auto}.foot .logo img{height:60px}} /* a phone zoomed right in */
+@media (max-width:374px){
+  .hero ul{font-size:clamp(15.5px,4.9vw,18px)}
+  .controls label{font-size:15px}
+  .tile figcaption{padding-right:4px;font-size:max(14px,4.15vw)}
+}
+/* There is no room for the button in a phone's header, so it stays at the bottom of the screen instead, as far as the form.
+   The picture at the top of the home page covers it at first, because that has its own. Three more would only repeat it */
+.askbar{display:none}
+@media (max-width:599px){.nav{display:none}}
+@media (max-width:599px) and (min-height:480px){
+  html{scroll-padding-bottom:88px}
+  .hero:not(.short){z-index:6;background:var(--charcoal)}
+  .about .btn,.next,.short .quote .btn:first-child{display:none}
+  .askbar{display:block;position:sticky;bottom:0;z-index:5;padding:10px var(--gut) max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--charcoal)}
+  .askbar .btn{width:100%}
 }
 
 /* ---------- 16 Movement: decoration only, and off for anyone who asks for less of it ---------- */
@@ -412,7 +487,8 @@ html:has(.viewer[open]){overflow:hidden;scrollbar-gutter:stable}
 @media (max-height:360px) and (pointer:fine){html{scroll-padding-top:0}.top{position:relative}}
 /* Windows high contrast removes background colours, so draw the small marks in its own */
 @media (forced-colors:active){
-  .menu i,.nav .here::after,.nav:not(.live) [aria-current]::after,.beads li::before{background:CanvasText}
+  .menu i,.nav .here::after,.nav:not(.live) [aria-current]::after,.beads li::before,.send .beads li::before{background:CanvasText}
+  .key dt::before{forced-color-adjust:none}
   .more summary::before,.asked summary::after{forced-color-adjust:none;color:LinkText}
   .contact dt{position:relative;z-index:1}
 }
@@ -423,7 +499,9 @@ html:has(.viewer[open]){overflow:hidden;scrollbar-gutter:stable}
   .top{position:static!important}
   .hero{min-height:0!important;padding-block:0 32px!important}
   .hero h1{font-size:44px!important}
-  .hero::before,.hero picture,.mail picture,.nav,.quick,.menu,.acts,.btn,.copy,.enquire{display:none!important}
+  .hero::before,.hero picture,.mail picture,.nav,.quick,.menu,.acts,.btn,.askbar,.copy,.enquire,.model canvas,.controls,.hint{display:none!important}
+  .model{max-width:420px}
+  .model.live svg{visibility:visible!important}
   h2,h3{break-after:avoid}
   .card,.tile,.window{break-inside:avoid}
 }

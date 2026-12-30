@@ -74,6 +74,8 @@ function slip(html) {
 
 /** Is this file in site/ under exactly this name? Netlify minds capital letters, but Windows and Macs don't. */
 const inSite = (path) => existsSync(join(root, path)) && path.replace(/^\//, '').split('/').every((name, i, all) => readdirSync(join(root, ...all.slice(0, i))).includes(name));
+/** Can every browser show this picture? iPhones save HEIC, which only Safari can show, whatever the file is called. */
+const shows = (path) => /^(RIFF....WEBP|\xff\xd8\xff|\x89PNG|\s*<)/s.test(readFileSync(join(root, path)).subarray(0, 40).toString('latin1'));
 const docs = Object.fromEntries(pages.map((p) => [p, parse(readFileSync(join(root, p), 'utf8'))]));
 const pathOf = (p) => (p === 'index.html' ? '/' : `/${p.replace(/\.html$/, '')}`);
 const fileOf = (path) => (path === '/' ? 'index.html' : `${path.slice(1)}.html`);
@@ -132,15 +134,21 @@ for (const page of pages) {
 
   // Pictures
   const files = [];
+  const pictures = all('a').map((a) => a.attrs.href).filter((href) => /^\/assets\/img\//.test(href)); // the large ones, for the photo viewer
   for (const img of all('img')) {
     check('alt' in img.attrs, page, `picture without alt text: ${img.attrs.src}`);
     check(!/\.(jpe?g|png|webp|avif)\b/i.test(img.attrs.alt || ''), page, `alt text is a file name: ${img.attrs.alt}`);
     check(+img.attrs.width > 0 && +img.attrs.height > 0, page, `picture without width and height: ${img.attrs.src}`);
-    files.push(img.attrs.src);
+    pictures.push(img.attrs.src);
   }
   for (const t of [...all('img'), ...all('source')]) {
-    if (t.attrs.srcset) files.push(...t.attrs.srcset.split(',').map((s) => s.trim().split(/\s+/)[0]));
+    if (t.attrs.srcset) pictures.push(...t.attrs.srcset.split(',').map((s) => s.trim().split(/\s+/)[0]));
   }
+  for (const f of new Set(pictures.filter(Boolean))) {
+    files.push(f);
+    if (inSite(f)) check(shows(f), page, `most browsers cannot show this picture: ${f}. Save it as a JPG`);
+  }
+  for (const a of all('a')) if (/^\/assets\/img\//.test(a.attrs.href) && /<img\b/i.test(a.inner)) check((/srcset="([^"]*)"/.exec(a.inner)?.[1] || a.inner).includes(a.attrs.href), page, `tapping a photo opens a different one: ${a.attrs.href} is not in that photo's srcset`);
   for (const l of all('link')) if (l.attrs.rel !== 'canonical') files.push(l.attrs.href, ...(l.attrs.imagesrcset || '').split(',').map((s) => s.trim().split(/\s+/)[0]).filter(Boolean));
   for (const s of all('script')) {
     if (s.attrs.type === 'application/ld+json') continue;

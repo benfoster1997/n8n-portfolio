@@ -21,6 +21,42 @@
     }
   }
 
+  // ---------- 3D: fetched after the page is ready, or when it comes near the screen, so the page itself stays quick ----------
+  // Without a graphics chip 3D is slow and jerky, so the still photo and the flat drawing stay. Firefox names the chip
+  // straight away, and other browsers when asked. The name goes no further than this
+  let chip;
+  const hasChip = () => {
+    if (chip !== undefined) return chip;
+    const gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    let name = gl?.getParameter(gl.RENDERER) || 'software';
+    const more = name === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info');
+    if (more) name = gl.getParameter(more.UNMASKED_RENDERER_WEBGL);
+    chip = !/software|swiftshader|llvmpipe|basic render/i.test(name);
+    return chip;
+  };
+  const fetchScript = (name) => {
+    if (!hasChip()) return;
+    const script = document.createElement('script');
+    script.src = `/assets/js/${name}.js`;
+    document.head.append(script);
+  };
+  if (!calm && one('.hero:not(.short)') && !navigator.connection?.saveData) {
+    const ready = () => setTimeout(() => fetchScript('building'), 300);
+    if (document.readyState === 'complete') ready();
+    else addEventListener('load', ready);
+  }
+  const model = one('.model');
+  if (model && 'IntersectionObserver' in window) {
+    let stay;
+    const watcher = new IntersectionObserver((entries) => {
+      clearTimeout(stay);
+      if (!entries[entries.length - 1].isIntersecting) return;
+      // Not if they are only passing it, on the way down to the form
+      stay = setTimeout(() => { watcher.disconnect(); fetchScript('joint'); }, 350);
+    }, { rootMargin: '500px' });
+    watcher.observe(model);
+  }
+
   // ---------- Menu underline: follows the section being read on the home page ----------
   const nav = one('.nav');
   // The email section has no menu item of its own, so it counts as the start of Contact
@@ -82,6 +118,10 @@
     const hint = one('#email-hint');
     const failed = one('#send-problem');
     const sent = one('#sent');
+    const progress = document.createElement('p'); // tells screen readers that it is being sent
+    progress.className = 'vh';
+    progress.setAttribute('role', 'status');
+    form.append(progress);
     const touch = matchMedia('(pointer: coarse)').matches;
     form.noValidate = true; // we show our own, clearer messages
 
@@ -153,6 +193,10 @@
     let queried = ''; // the address we last asked about
     let asked = -1000; // and when
     const tooSoon = (event) => event.timeStamp - asked < 1000; // a double click, or Enter held down, is still the first press
+    // The page may just have moved to show a message, and the second half of a double tap must not follow a link that is there now
+    document.addEventListener('click', (event) => {
+      if (event.timeStamp - asked < 700 && event.target.closest('a, summary')) event.preventDefault();
+    }, true);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (sending) return;
@@ -165,7 +209,7 @@
       if (wrong || slip) {
         queried = address;
         asked = event.timeStamp;
-        complain(wrong || 'Not sent yet. Please check your email address, then press Request contact again.', Boolean(wrong));
+        complain(wrong || 'Not sent yet. Please check your email address, then press Request a quotation again.', Boolean(wrong));
         if (!touch) email.focus({ preventScroll: true });
         showMessage(problem, problem.parentElement);
         return;
@@ -177,7 +221,7 @@
       const pause = new Promise((done) => { setTimeout(done, 600); });
       const buttons = all('button', form);
       const labels = buttons.map((button) => button.textContent);
-      for (const button of buttons) button.textContent = 'Sending…';
+      for (const part of [...buttons, progress]) part.textContent = 'Sending…';
       let arrived = false;
       try {
         const reply = await fetch('/', {
@@ -190,6 +234,7 @@
       } catch { /* no connection, or no answer in time */ }
       await pause;
       buttons.forEach((button, i) => { button.textContent = labels[i]; });
+      progress.textContent = '';
       sending = false;
       if (arrived) {
         one('strong', sent).textContent = address; // the one we sent, even if the box was changed meanwhile
@@ -198,6 +243,7 @@
         sent.focus({ preventScroll: true });
         showMessage(sent);
       } else {
+        if (!touch && problem.contains(document.activeElement)) email.focus({ preventScroll: true }); // the button they pressed is about to go
         complain('');
         failed.hidden = false;
         showMessage(failed);
@@ -209,7 +255,7 @@
       one('[type=submit]', form).click(); // they have already asked for it to be sent
     });
 
-    // "Request contact" puts the cursor in the email box, once the browser has jumped to the form.
+    // "Request a quotation" puts the cursor in the email box, once the browser has jumped to the form.
     // Not on touch screens, where the keyboard would jump up and cover the page.
     for (const link of all('a[href="#enquire"]')) {
       link.addEventListener('click', () => {
@@ -235,6 +281,8 @@
     bar.className = 'bar';
     let at = 0;
     let picture;
+    let tapped = -1000; // when it last opened or closed, and where the finger was
+    let spot = [0, 0];
 
     const iconButton = (name, path, action, className) => {
       const b = document.createElement('button');
@@ -277,6 +325,7 @@
     photos.forEach((link, i) => link.addEventListener('click', (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey) return; // let people open a new tab
       event.preventDefault();
+      tapped = event.timeStamp;
       show(i);
       viewer.showModal();
     }));
@@ -285,10 +334,17 @@
       if (event.key === 'ArrowLeft') back();
     });
     viewer.addEventListener('click', (event) => { if (event.target === picture || event.target === viewer) viewer.close(); });
+    // The second half of a double tap or double click must not shut a photo that has just opened, or press what lies behind one that has just closed
+    viewer.addEventListener('close', (event) => { tapped = event.timeStamp; });
+    addEventListener('click', (event) => {
+      const again = event.timeStamp - tapped < 500 && Math.hypot(event.clientX - spot[0], event.clientY - spot[1]) < 40;
+      if (!again) spot = [event.clientX, event.clientY];
+      else { event.preventDefault(); event.stopPropagation(); }
+    }, true);
     let from = null;
     viewer.addEventListener('touchstart', (event) => { from = event.touches.length === 1 ? event.touches[0].clientX : null; }, { passive: true });
     viewer.addEventListener('touchend', (event) => {
-      if (from === null) return;
+      if (from === null || window.visualViewport?.scale > 1.05) return; // zoomed in: they are moving round the photo
       const moved = event.changedTouches[0].clientX - from;
       if (Math.abs(moved) > 50) (moved < 0 ? forward : back)();
     });

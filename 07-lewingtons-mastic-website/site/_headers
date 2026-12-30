@@ -5,9 +5,11 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
 
-# Photos, icons and fonts keep the same file name for good, so phones can hold on to them.
+# Browsers keep photos for a day, then ask whether they have changed. Not longer: if a photo is missing
+# even once, they remember that it is missing for just as long.
 /assets/img/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
 
+# The fonts never change.
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable

@@ -7,40 +7,22 @@ The old site stays untouched until step 3, and it can be brought back afterwards
 
 ## Before you start
 
-The owner needs to:
-
-- [ ] Read all three pages and approve the wording
-- [ ] Tick the jobs he really does. **His current site does not list any, so these were written for him.**
-      Delete the rest from `services.html`, and from the three service boxes on `index.html`
-  - Commercial projects
-    - [ ] Around windows, doors and entrances
-    - [ ] Between cladding panels
-    - [ ] Movement joints in walls and floors
-    - [ ] Washrooms, kitchens and serving counters
-    - [ ] Everything "from outside joints to the final fit-out"
-  - Domestic work
-    - [ ] Around baths, basins and shower trays
-    - [ ] Between shower screens and tiles
-    - [ ] Along worktops and splashbacks
-    - [ ] Around window and door frames
-  - Housing and apartments
-    - [ ] Bathrooms and kitchens in each home
-    - [ ] Windows, doors and balconies
-    - [ ] Movement joints in brickwork
-    - [ ] Shared halls and stairs
-    - [ ] New homes, "inside and out"
-- [ ] Say which towns or counties he works in. The site says only Essex. Add his answer straight after
-      the "Contact details" heading in `index.html` and `services.html`, like this:
-      `<p class="lead">We work in ...</p>`
-- [ ] Read his phone number out loud, so it can be checked against the site
-- [ ] Confirm that he worked on every building shown, because the footer says so. The only exceptions are
-      the stock photos at the top of the pages and in the email section. Confirm too that all the others
-      are his to use, above all the period bathroom, and that the two people working in the restaurant
-      photo do not mind being shown
+- [ ] The owner has approved the wording, the photos, the projects that are named and the phone number.
+      His own list of questions is not kept here, because anyone can read this page
+- [ ] His answers are in the pages. [README.md](README.md) says where each thing goes: a photo of
+      Dolphin Square or Sloane Street, a project he may not show, the work he does not do, the areas he
+      covers, a VAT number
+- [ ] Ring the phone number on the site once, to be sure that it is his
+- [ ] Someone reads `info@lewingtonsmastic.com` every day, because every enquiry goes there
+- [ ] His Nextdoor, Facebook and any other pages match the new wording, phone number and email address.
+      Contractors will look him up
 - [ ] Check the privacy notice. It says enquiries are deleted after 12 months, and that only Netlify,
       Akismet and Google handle customers' details. Add anyone else who sees them, such as an accountant
 - [ ] In Wix, open **Premium Subscriptions** and write down what is there (website plan, domain,
       Google email). Check that automatic renewal is on for the domain and the email
+
+**After any change, type `npm test` in this folder and look at every page with `npm start` before you
+publish.** [README.md](README.md) explains both.
 
 Decide whose Netlify account to use. The free plan is enough for a site this size, but it has a
 monthly allowance shared by every site on the account, and if that runs out they all go offline.
@@ -121,7 +103,8 @@ short time while the new certificate is made.
    | CNAME, host `www` | `cdn3.wixdns.net` | Your Netlify address, such as `lewingtonsmastic.netlify.app` |
 
    Edit the existing `www` record. If Wix will not save the edit, add the new one and then delete the
-   old one.
+   old one. If Wix says "Hostname already in use", delete the old one first and add the new one straight
+   away. If it still refuses, put the old value back.
 5. **Leave the existing MX and TXT records alone. They run the email.** Do not change the nameservers, do not
    transfer or disconnect the domain, and do not cancel anything.
 
@@ -139,14 +122,28 @@ short time while the new certificate is made.
       paste Google's text into **Value**. One record there already starts with `google-site-verification`.
       Do not edit the ones already there, and leave the new one in place for good. If Google cannot find it
       yet, try **Verify** again the next day. Then submit `https://www.lewingtonsmastic.com/sitemap.xml`
+- [ ] Set up a free Google Business Profile with the same Google account. It decides much of what people
+      see when they search for a local trade. Google sometimes verifies it at once, and otherwise can take
+      up to five working days. It asks for the address to be hidden there if customers do not visit it.
+      The address must stay on the website, because company law requires it
+- [ ] Once the real site works, delete the test copy the owner was shown (the Netlify project with
+      "preview" in its address), so that nobody sends an enquiry through it. Do not delete the project that
+      `www.lewingtonsmastic.com` points to
 
 ## If something goes wrong
 
 - **The website:** in Wix, open **Manage DNS Records** and type the old A and CNAME values back in.
   They are in the "Now" column of the table in step 3, and in the file you exported. The old site comes
   back, usually within a couple of hours. This only works while the Wix website plan is still running.
+- **No padlock, or a security warning, after a few hours:** check in Wix that the A and CNAME records are
+  exactly as in step 3, with no other A record left. If only one of the two addresses has the padlock, open
+  **Domain management** in Netlify, go to **HTTPS** and select **Renew certificate**. If it is still missing a
+  day later, put the old values back, as above.
 - **A bad update to the new site:** in Netlify, open **Deploys**, choose the last good one and
-  select **Publish deploy**. It takes effect at once.
+  select **Publish deploy**. It takes effect at once. Do this the same day: a free account deletes
+  versions over 30 days old once a newer one is published. Then correct the files too, or the next
+  publish brings the mistake back. If the old version has gone, undo the change in the files and
+  publish again.
 - **Email:** compare the MX and TXT records with the file you exported and put back anything missing.
 
 ## After 30 days without trouble
@@ -154,10 +151,9 @@ short time while the new certificate is made.
 - [ ] Look through the old enquiries, contacts and chats in the Wix dashboard and save any worth keeping.
       The new site has no live chat
 - [ ] Ask Wix in writing: "If I cancel only my website plan, do my domain, its DNS records and my Google
-      email all stay active?" If they say yes, cancel **the website plan only**
-- [ ] Set up a free Google Business Profile, which decides much of what people see when they search for
-      a local trade. Google asks for the address to be hidden there if customers do not visit it.
-      It must stay on the website, because company law requires it
+      email all stay active?" If they say yes, cancel **the website plan only**. Then unpublish the
+      old site, or Wix keeps it online at a free address with adverts and the old phone number: in its Wix
+      dashboard open **Settings**, then **Website settings**, and select **Unpublish**
 
 ## Every month
 
