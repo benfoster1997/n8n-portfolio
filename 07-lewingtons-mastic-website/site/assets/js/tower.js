@@ -144,7 +144,7 @@ vec3 solid(vec3 V, vec3 N) {
 }
 
 // a room behind the glass: the ray goes on inside an empty box, so it looks right from any angle
-vec3 room(vec2 cell, vec3 o, vec3 v, float pick) {
+vec3 room(vec2 cell, vec3 o, vec3 v, float pick, float dist, float px) {
   vec3 size = vec3(BAY, 3.55, 6.);
   vec3 t3 = (step(0., v) * size - o) / v;
   float t = min(t3.x, min(t3.y, t3.z));
@@ -157,13 +157,17 @@ vec3 room(vec2 cell, vec3 o, vec3 v, float pick) {
     c = vec3(.42) * (.18 + .95 * up * up) * (1. - .7 * step(q.y, h));
     c *= 1. - .5 * step(abs(fract(q.x / 1.8) - .5), .012);
   } else if (t == t3.y) {
-    if (v.y > 0.) { float s = step(abs(fract(q.z / 1.9) - .5), .09) * step(.35, q.x) * step(q.x, BAY - .35); c = vec3(.30) + s * 5.; }
+    if (v.y > 0.) {                                  // the ceiling and its lights, with soft edges as far away as they are
+      vec2 w = px * (dist + t) * (1. + abs(v.zx) / v.y);
+      float s = line(abs(fract(q.z / 1.9) - .5) * 1.9, .17, w.x) * clamp(.5 + (min(q.x, BAY - q.x) - .35) / w.y, 0., 1.);
+      c = vec3(.30) + s * 5.;
+    }
     else c = vec3(.07);
   } else c = vec3(.36) * (.16 + .9 * up * up);
   return c * warm / (1. + .03 * q.z * q.z);
 }
 
-vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist) {
+vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist, float px) {
   vec3 light = texture(uLight, vUv).rgb; light *= light;
   float day = 1. - uNight, y = vP.y - BASE;
   float fl = floor(y / FLOOR), fy = y - fl * FLOOR, iu = floor(u / PANE), fu = u - iu * PANE;
@@ -175,7 +179,7 @@ vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist) {
   float F = mix(.46, .34, uNight) + .54 * pow(1. - max(dot(n, V), 0.), 5.);
   // what the glass mirrors: the sky, and low dark roofs across the street
   float az = atan(R.x, R.z), roof = .05 + .07 * hash(vec2(floor(az * 14.), 3.)) + .05 * hash(vec2(floor(az * 5.), 8.));
-  vec3 mirror = mix(vec3(.014, .013, .012), back(normalize(vec3(R.x, abs(R.y), R.z))), smoothstep(roof - .01, roof + .01, abs(R.y)));
+  vec3 mirror = mix(vec3(.014, .013, .012), back(normalize(vec3(R.x, abs(R.y), R.z))), clamp(.5 + (abs(R.y) - roof) / max(px * 1.6, .002), 0., 1.));
   vec3 c = mirror * F * (.20 + .90 * light.g) * (.40 + 1.05 * h1 * h1 + .30 * h2) * mix(1., .55, sill * day);
   // the room behind, one to a bay
   vec2 cell = vec2(floor(u / BAY), fl);
@@ -183,7 +187,7 @@ vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist) {
   float pick = hash(cell + 17. * face + 3.), whole = hash(vec2(fl + 5., face + 1.));
   float on = smoothstep(-.05, .05, .07 + uNight * .80 - mix(pick, whole, .35));
   if (sill < .5) {
-    vec3 in_ = room(cell + 40. * face, vec3(u - cell.x * BAY, fy, 0.), v, pick) * on * mix(.7, 1.65, uNight);
+    vec3 in_ = room(cell + 40. * face, vec3(u - cell.x * BAY, fy, 0.), v, pick, dist, px) * on * mix(.7, 1.65, uNight);
     // some blinds are part of the way down
     float blind = 3.9 - 2.4 * max(0., hash(id + 21.) - .55) / .45;
     in_ = mix(in_, vec3(.40, .235, .10) * on * mix(.5, .9, uNight), smoothstep(-.02, .02, fy - blind) * .85);
@@ -215,11 +219,12 @@ vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist) {
 
 void main() {
   vec3 V = uEye - vP; float dist = length(V); V /= dist;
+  float px = length(dFdx(V));                                    // how much of the view one pixel takes in
   vec3 N = normalize(vN);
   float kind = mod(vKind, 8.), face = floor(vKind / 8.);
   vec3 U = face < .5 ? vec3(1., 0., 0.) : face < 1.5 ? vec3(0., 0., -1.) : vec3(WD.x, 0., WD.y);
   float u = face < .5 ? vP.x : face < 1.5 ? -vP.z : dot(vP.xz - W0, WD);
-  vec3 c = kind < .5 ? glass(V, N, U, face, u, dist) : kind < 1.5 ? bronze(V, N, face, dist) : kind < 2.5 ? crown(V, N, u, dist) : solid(V, N);
+  vec3 c = kind < .5 ? glass(V, N, U, face, u, dist, px) : kind < 1.5 ? bronze(V, N, face, dist) : kind < 2.5 ? crown(V, N, u, dist) : solid(V, N);
   // a little haze with distance
   float haze = 1. - exp(-max(dist - 45., 0.) * .0052);
   c = mix(c, sky(normalize(vec3(-V.x, .05, -V.z))) * .8, haze);

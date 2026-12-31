@@ -1,5 +1,6 @@
 // Takes the still pictures from the 3D itself, so that a page looks the same before and after the 3D starts.
-//   node 3d/stills.mjs        then:  python3 3d/stills.py
+//   node 3d/stills.mjs          then:  python3 3d/stills.py
+//   node 3d/stills.mjs joint    takes only the pictures you name (the names are in the list below)
 // Needs Playwright (npm install playwright, anywhere above this folder). Writes PNG files into 3d/out/.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -18,9 +19,11 @@ const SHOTS = [ // name, size, which model, what to draw
   ['joint', 2250, 1956, 'joint', {}],
 ];
 
+const wanted = process.argv.slice(2);
 const { origin, stop } = await start({ quiet: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 for (const [name, width, height, model, state] of SHOTS) {
+  if (wanted.length && !wanted.includes(name)) continue;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(`${origin}/privacy`);
   await page.evaluate(() => { document.head.replaceChildren(); document.body.replaceChildren(); });

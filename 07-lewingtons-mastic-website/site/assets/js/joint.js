@@ -20,9 +20,12 @@ vec2 spot(float side, float a, float y) {
   return vec2(side < 0. ? u : .5 + u, .5 - .5 * sign(y) * log(1. + abs(y) / A) / log(1. + H / A));
 }
 float high(float side, float a, float y) { return textureLod(uRelief, spot(side, a, y), 0.).r; }
+float half_(float side, float y) { return uJ + (.82 - high(side, 0., y)) * 2.4; }                     // from the middle of the joint to the brick
 // ---- the sealant and the foam rod: their shape across the joint (s from -1 to 1)
 float rodR() { return 156. / uJ; }
-float rodZ() { return -10.5 - 13. ; }
+float rodZ() { return -23.5; }
+float hang(float k) { return rodZ() + 118. * k * k / (1. + k * .9); }                                   // how far out it hangs, k * 95 mm further down
+float lean(float k) { return k <= 0. ? 0. : 118. / 95. * (2. * k + .9 * k * k) / pow(1. + k * .9, 2.); }
 float front(float s, float y) {
   float round_ = 1. - s * s;
   float raw = 1.1 + 2.0 * sqrt(max(round_, 0.)) + .34 * sin(y * .55 + sin(y * .13) * 2.) * round_ + .5 * (noise(vec2(y * .16, s * 1.5)) - .5);
@@ -30,7 +33,7 @@ float front(float s, float y) {
   float tooled = -.7 - (2.3 + 5.5 * slim) * round_;
   return mix(tooled, raw, smoothstep(-3., 5., uTool - y));
 }
-float back(float s) { return max(rodZ() + rodR() * sqrt(max(1. - s * s, 0.)), -15.5); }
+float back(float s) { return max(rodZ() + rodR() * sqrt(max(1. - s * s, 0.)), -19.); }
 // ---- light
 // what the two edges of the joint let through to a point inside it
 float slot(vec3 p) {
@@ -47,6 +50,13 @@ float shade(vec3 p) {
   t = max(dot(uTip + uAxis * s - p, uLamp), 0.);
   float r = uThin > .5 ? mix(1., 7., min(s / 12., 1.)) : s < 62. ? mix(3.2, 9., s / 62.) : 25., gap = length(p + uLamp * t - uTip - uAxis * s) - r;
   return mix(1., smoothstep(-1., 1.5 + t * .16, gap), uGun * smoothstep(0., 4., t));
+}
+// the shadow of the rod on the bricks, while it hangs out of the joint
+float rope(vec3 p) {
+  float t = -p.x / uLamp.x, k = (uRod - p.y - uLamp.y * t) / 95.;
+  if (uRod > 320. || t <= 0. || k <= 0.) return 1.;
+  float gap = abs(p.z + uLamp.z * t - hang(k)) / sqrt(1. + lean(k) * lean(k)) - 12.5, blur = 1. + t * .09;
+  return mix(1., smoothstep(-blur, blur, gap), .92 * smoothstep(0., 9., p.x - uJ));
 }
 vec3 WARM = vec3(1., .86, .66);
 vec3 soft(vec3 r) { return mix(vec3(.05, .047, .043), vec3(.62, .58, .52), smoothstep(-.1, .95, r.y)) + vec3(1., .86, .66) * 1.7 * pow(max(dot(r, uLamp), 0.), 18.); }`;
@@ -91,7 +101,7 @@ void main() {
   dx += grain * .30; dy += gy * .30;
   vec3 N = vPart < .5 ? normalize(vec3(-uSide * dx, -dy, 1.)) : normalize(vec3(-uSide, -dy * .8, dx * .8));
   if (vPart < .5) N = normalize(N + vec3(-uSide * .9 * exp(-a / 1.3), 0., 0.));
-  vec3 base = pow(texture(uBricks, spot(uSide, a, y)).rgb, vec3(2.2));
+  vec3 base = pow(texture(uBricks, spot(uSide, vPart < .5 ? a + 3. : 34. + a, y)).rgb, vec3(2.2));
   base *= 1. + .22 * grain;
   float see = max(dot(N, uLamp), 0.), dark = 1.;
   if (vPart < .5) {
@@ -105,7 +115,7 @@ void main() {
   }
   float inside = vPart < .5 ? 1. : slot(vP);
   float ao = vPart < .5 ? mix(.42, 1., smoothstep(.08, .74, h)) * (1. - .35 * exp(-a / 5.)) : open_(vP) * .8;
-  vec3 c = base * (WARM * see * dark * inside * shade(vP) * 2.5 + vec3(.200, .205, .215) * ao * (.75 + .25 * N.y));
+  vec3 c = base * (WARM * see * dark * inside * shade(vP) * rope(vP) * 2.5 + vec3(.200, .205, .215) * ao * (.75 + .25 * N.y));
   c += vec3(1., .60, .15) * uLine * smoothstep(2.4, 0., uCut - vP.y) * 1.6;
   // the clean faces of the joint, picked out in gold as they are named
   float edge = vPart < .5 ? exp(-a / 1.6) * .9 : smoothstep(17., 11., a) * .55;
@@ -126,7 +136,7 @@ void main() {
   float see = max(uLamp.y, 0.) * 1.0 + .14;
   if (a > 0.) {
     float h = high(side, a, uCut);
-    if (z > (h - .82) * 5. - .5 * exp(-a / 1.2) || z < -DEEP) discard;
+    if (z > (h - .82) * 5. + .3 - .5 * exp(-a / 1.2) || z < -DEEP) discard;
     vec3 b = pow(texture(uBricks, spot(side, a, 37.5 + (mod(z * .6 + 200., 50.) - 25.))).rgb, vec3(2.2));
     vec3 mean = side < 0. ? vec3(.36, .105, .052) : vec3(.60, .40, .21);
     if (h < .45) mean = side < 0. ? vec3(.30, .28, .26) : vec3(.60, .59, .56);
@@ -157,10 +167,9 @@ vec3 at(float ang, float y) {
   float out_ = max(uRod - y, 0.), k = out_ / 95.;                       // below uRod it still hangs out of the joint
   float free = smoothstep(0., .55, k);
   float rx = mix(uJ - .15, 12.5, free), rz = mix(rodR(), 12.5, free);
-  float z = rodZ() + 118. * k * k / (1. + k * .9), x = 7. * free * sin(k * 1.3);
-  float slope = k <= 0. ? 0. : 118. / 95. * (2. * k + .9 * k * k) / pow(1. + k * .9, 2.);
-  vec2 n = normalize(vec2(1., slope));
-  return vec3(x + cos(ang) * rx, y - sin(ang) * rz * n.y, z + sin(ang) * rz * n.x);
+  float z = hang(k), x = 7. * free * sin(k * 1.3);
+  vec2 n = normalize(vec2(1., lean(k)));
+  return vec3(x + cos(ang) * rx, y + sin(ang) * rz * n.y, z + sin(ang) * rz * n.x);
 }
 void main() {
   float ang = aAt.x * 6.283185, y = aAt.y;
@@ -173,32 +182,34 @@ void main() {
 in vec3 vP; in vec3 vN; in vec2 vS; out vec4 outc;
 void main() {
   if (vP.y > uCut && vP.z < 3.) discard;
-  float g = noise(vec2(vS.x * 90., vS.y * 1.1)) * .5 + noise(vec2(vS.x * 260., vS.y * 3.)) * .5;
-  vec3 N = normalize(normalize(vN) + (g - .5) * .35);
+  float g = noise(vec2(vS.x * 170., vS.y * 2.1)) * .5 + noise(vec2(vS.x * 340., vS.y * 4.2)) * .5;   // the fine cells of the foam
+  vec3 N = normalize(normalize(vN) + (g - .5) * .22);
   vec3 V = normalize(uEye - vP);
-  vec3 base = vec3(.165, .165, .178) * (.62 + .76 * g);
+  vec3 base = vec3(.195, .195, .208) * (.84 + .32 * g);
   float in_ = smoothstep(4., -2., vP.z);
-  vec3 c = base * (WARM * max(dot(N, uLamp), 0.) * mix(1., slot(vP), in_) * shade(vP) * 2.1 + vec3(.24, .235, .23) * mix(1., open_(vP), in_) * (.7 + .3 * N.y));
-  c += vec3(.12) * pow(1. - max(dot(N, V), 0.), 3.) * mix(1., .3, in_);
+  vec3 c = base * (WARM * max(dot(N, uLamp), 0.) * mix(1., slot(vP), in_) * shade(vP) * 2.4 + vec3(.150, .150, .155) * mix(1., open_(vP) * 2.6, in_) * (.7 + .3 * N.y));
+  c += soft(reflect(-V, N)) * (.02 + .10 * pow(1. - max(dot(N, V), 0.), 4.)) * mix(1., .3, in_);
   outc = vec4(finish(c, vP), 1.);
 }`;
 
   const BEAD_V = COMMON + `
 layout(location = 0) in vec3 aAt;       // across, along, -
-out vec3 vP; out vec3 vN; out float vWet;
+out vec3 vP; out vec3 vN; out float vWet; out float vS;
 vec3 at(float s, float y) {
   float yy = max(y, uBead), t = clamp((yy - uBead) / 9., 0., 1.), w = sqrt(max(1. - (1. - t) * (1. - t), 0.));
-  return vec3(s * uJ * mix(.25, 1.015, w), yy, mix(-7., front(s, yy), w));
+  float side = s < 0. ? -1. : 1., c = clamp(s, -1., 1.);
+  float z = front(c, yy) + min((high(side, 0., yy) - .82) * 5., 0.) * smoothstep(.6, 1., abs(c));    // down to the mortar where that lies deeper
+  return vec3(c * (half_(side, yy) + .2) * mix(.25, 1., w), yy, abs(s) > 1.05 ? -14. : mix(-7., z, w));  // the last points stand inside the joint
 }
 void main() {
   vP = at(aAt.x, aAt.y);
   vec3 a = at(aAt.x + .03, aAt.y) - at(aAt.x - .03, aAt.y), b = at(aAt.x, aAt.y + .7) - at(aAt.x, aAt.y - .7);
   vN = cross(a, b);
-  vWet = smoothstep(-3., 5., uTool - vP.y);
+  vWet = smoothstep(-3., 5., uTool - vP.y); vS = aAt.x;
   gl_Position = uView * vec4(vP, 1.);
 }`;
   const BEAD_F = COMMON + LAST + `
-in vec3 vP; in vec3 vN; in float vWet; out vec4 outc;
+in vec3 vP; in vec3 vN; in float vWet; in float vS; out vec4 outc;
 void main() {
   if (vP.y > uCut) discard;
   vec3 N = normalize(vN + vec3(0., 0., 1e-5)), V = normalize(uEye - vP);
@@ -206,10 +217,12 @@ void main() {
   N = normalize(N + vec3((noise(vec2(vP.x * 5., vP.y * .05)) - .5) * .10, 0., 0.) * (1. - vWet));
   float F = .045 + .955 * pow(1. - max(dot(N, V), 0.), 5.);
   float see = max(dot(N, uLamp), 0.), sh = shade(vP) * mix(1., slot(vP), .6);
-  vec3 c = uSeal * (WARM * (see * .85 + .15) * sh * 2.3 + vec3(.21, .205, .20));
+  float rim = 1. - .45 * exp((abs(vS) - 1.) * uJ / mix(1.5, .8, vWet));                                 // darker where it meets the bricks
+  vec3 c = uSeal * rim * (WARM * (see * .85 + .15) * sh * 2.3 + vec3(.21, .205, .20));
   vec3 R = reflect(-V, N);
   float gloss = mix(38., 120., vWet), H_ = pow(max(dot(N, normalize(uLamp + V)), 0.), gloss);
-  c += WARM * H_ * mix(.55, 1.5, vWet) * sh + soft(R) * F * mix(.55, 1., vWet) * (.35 + .65 * sh);
+  float sheen = pow(max(dot(N, normalize(vec3(.62, .30, .72) + V)), 0.), mix(60., 150., vWet));       // a window behind the visitor
+  c += WARM * H_ * mix(.55, 1.5, vWet) * sh + vec3(1., .95, .86) * sheen * mix(.10, .42, vWet) + soft(R) * F * mix(.55, 1., vWet) * (.35 + .65 * sh);
   outc = vec4(finish(c, vP), 1.);
 }`;
 
@@ -333,9 +346,9 @@ void main() {
       wall: shape(gl, ...wall),
       cap: shape(gl, [-530, -103, 0, 530, -103, 0, 530, 3, 0, -530, 3, 0], [0, 1, 2, 0, 2, 3]),
       rod: shape(gl, ...net(30, 130, (u, v) => [u, 300 - 640 * v, 0])),
-      bead: shape(gl, ...net(20, 220, (u, v) => [u * 2 - 1, up(v), 0])),
+      bead: shape(gl, ...net(22, 220, (u, v) => [u * 2.2 - 1.1, up(v), 0])),
       gun: turn([[0, 2.2, 0], [.01, 3.4, 0], [58, 8.6, 0], [58.1, 12.5, 1], [66, 12.5, 1], [70, 15, 1], [72, 24, 1], [74, 24.8, 1], [92, 24.8, 2], [96, 24.8, 1], [102, 24.8, 2], [103.4, 24.8, 1], [230, 24.8, 1], [231, 27.5, 1], [250, 27.5, 1]], 40),
-      tool: turn([[0, 0, 3], [.8, 3.4, 3], [2.6, 6, 3], [6, 8, 3], [10, 9, 3], [96, 8, 3], [97, 8.6, 1], [190, 11, 1]], 32),
+      tool: turn([[0, 0, 3], [.8, 3.4, 3], [2.6, 6, 3], [6, 8, 3], [10, 9, 3], [96, 8, 3], [97, 8.6, 1], [170, 10.5, 1], [400, 11, 1]], 32),
     };
     const make = (v, f) => program(gl, v, f);
     const kit = { wall: make(WALL_V, WALL_F), cap: make(CAP_V, CAP_F), rod: make(ROD_V, ROD_F), bead: make(BEAD_V, BEAD_F), turn: make(TURN_V, TURN_F) };
