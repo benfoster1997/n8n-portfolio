@@ -602,16 +602,18 @@ html:has(.viewer[open]){overflow:hidden;scrollbar-gutter:stable}
 /* On paper: dark text on white, without the large backgrounds, the buttons or the form */
 @media print{
   :root{color-scheme:light!important}
-  *{background:#fff!important;color:#141414!important}
+  *{background:none!important;color:#141414!important;text-shadow:none!important}
+  html,.tile figcaption{background:#fff!important}
   .top{position:static!important}
   .hero{min-height:0!important;padding-block:0 32px!important}
   .hero h1{font-size:44px!important}
   .hero::before,.hero picture,.flight,.mail picture,.nav,.quick,.menu,.acts,.btn,.askbar,.copy,.enquire,.model canvas,.controls,.hint,.film .bench::before,.film .words::before,.film .words::after{display:none!important}
   .film,.film .bench{position:static!important;height:auto!important;padding:0!important}
-  .film .words,.film .model{position:static!important;width:auto!important}
+  .film .bench{width:auto!important;margin:0 var(--gut)!important}
+  .film .words,.film .model{display:block!important;position:static!important;width:auto!important;padding:0!important}
   .film .key>div,.film .intro{opacity:1!important;transform:none!important;grid-area:auto!important}
   .model{max-width:420px}
-  .film .model img{display:block!important}
+  .film .model img{display:block!important;position:static!important;width:100%!important;height:auto!important;opacity:1!important}
   h2,h3{break-after:avoid}
   .card,.tile,.window,.name{break-inside:avoid}
 }
