@@ -12,6 +12,9 @@ The old site stays untouched until step 3, and it can be brought back afterwards
 - [ ] His answers are in the pages. [README.md](README.md) says where each thing goes: a photo of
       Dolphin Square or Sloane Street, a project he may not show, the work he does not do, the areas he
       covers, a VAT number
+- [ ] Boom Construction agrees to its name and the photos of St Peter's Street, St Albans, and Georgian House
+      Developments to its name and the photos of Red Lodge. Without a yes, take that project out: README.md
+      says how
 - [ ] Ring the phone number on the site once, to be sure that it is his
 - [ ] Someone reads `info@lewingtonsmastic.com` every day, because enquiries are emailed there
 - [ ] His Nextdoor, Facebook and any other pages match the new wording, phone number and email address.

@@ -68,7 +68,9 @@ a{color:inherit}
 .tel:hover{color:var(--gold-light)}
 
 /* ---------- 4 Header ---------- */
-.top{position:sticky;top:0;z-index:20;background:var(--charcoal)}
+/* This bar and the one at the bottom of a phone's screen are very slightly see-through: behind a fully solid bar,
+   Chromium without a graphics chip cuts a strip off the wrong end of a 3D picture */
+.top{position:sticky;top:0;z-index:20;background:rgb(20 20 20/.996)}
 .top .wrap{display:flex;align-items:stretch;height:var(--head)}
 .logo{display:flex;align-items:center;align-self:center}
 .logo img{width:auto;height:58px}
@@ -81,12 +83,10 @@ a{color:inherit}
 .quick,.menu{display:none}
 
 /* ---------- 5 Hero ---------- */
-.hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;min-height:640px;min-height:min(calc(100svh - var(--head)),max(940px,50vw));padding:clamp(36px,8.4vh,120px) var(--gut) clamp(120px,17vh,220px);text-align:center}
+.hero{position:relative;isolation:isolate;overflow:hidden;overflow:clip;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;min-height:640px;min-height:min(calc(100svh - var(--head)),max(1180px,70vw));padding:clamp(36px,8.4vh,120px) var(--gut) clamp(120px,17vh,220px);text-align:center}
 .hero picture{position:absolute;inset:0;z-index:-2}
 .hero picture img{object-position:50% 14%}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}
-.hero canvas.on{opacity:1;transition:none}
-.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(44% 74% at 50% 44%,rgb(20 20 20/.8) 38%,rgb(20 20 20/0) 100%)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(42% 55% at 50% 44%,rgb(20 20 20/.8) 46%,rgb(20 20 20/0) 100%)}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--bead);background:var(--gold)}
 h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,1.5vw,26px)/1.4 var(--text);letter-spacing:0;color:var(--gold-light)}
 .hero h1{font-size:clamp(44px,6.4vw,122px);font-size:clamp(44px,min(6.4vw,11.2svh),122px);line-height:.99;letter-spacing:-.022em}
@@ -95,6 +95,27 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .hero .acts{justify-content:center;margin-top:clamp(24px,2.3vw,40px)}
 .hero .acts .btn{min-width:196px}
 .hero p{margin-top:14px}
+
+/* The flight, for visitors with a graphics chip: the words scroll away as usual, while the building stays on the screen behind
+   them and the camera moves in. tower.js draws it over the still picture, from exactly the same view */
+.caption{position:absolute;z-index:1;color:var(--white);font:600 clamp(26px,2.7vw,46px)/1.14 var(--display);letter-spacing:-.012em;text-wrap:balance}
+.flight{position:absolute;inset:0;z-index:-2}
+.view{position:sticky;top:var(--head);height:calc(100vh - var(--head));height:calc(100svh - var(--head));overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s}
+.view.on canvas{opacity:1}
+.view::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(270deg,rgb(20 20 20/.9) 10%,rgb(20 20 20/0) 50%)}
+.view::after{content:"";position:absolute;left:0;right:0;bottom:0;z-index:1;height:var(--bead);background:var(--gold);transform-origin:0 0}
+.view::before,.view .caption{opacity:0;transition:opacity .6s}
+.view .caption{right:max(var(--gut),(100% - var(--max))/2);top:50%;width:min(9.6em,31%);transform:translateY(-50%);text-align:left}
+.told::before,.told .caption{opacity:1}
+@media (min-height:480px){
+  .hero.flies{min-height:calc(230svh - var(--head));touch-action:pan-y pinch-zoom}
+  .hero.flies::before{bottom:auto;height:calc(100svh - var(--head))}
+  .hero.flies picture img{position:sticky;top:var(--head);height:calc(100svh - var(--head))} /* it stays too, for as long as the 3D takes to arrive */
+  .flies::after{display:none}
+}
+@media (max-height:479.9px){.flight{display:none}}
+@media (hover:none){.view{height:calc(100lvh - var(--head))}} /* a phone's own bars come and go, so it reaches behind them */
 
 /* ---------- 6 Services: three buildings standing on one line ---------- */
 .services{--tall:calc(var(--w)*.375);position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:var(--joint);padding-block:var(--space)}
@@ -118,34 +139,63 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .card p{max-width:32em}
 .commercial p{font-size:clamp(17px,1.3vw,20px)}
 
-/* ---------- The joint: a flat drawing, which joint.js turns into a 3D model ---------- */
-.joint{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(28px,4vw,72px);align-items:center;padding-bottom:var(--space)}
-.joint p{margin-top:18px;font-size:clamp(17px,1.3vw,20px)}
+/* ---------- The joint: a picture, or a film that plays as the page is scrolled ---------- */
+.joint{padding-bottom:var(--space)}
+.bench{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(28px,4vw,72px);align-items:center}
+.intro p{margin-top:18px;font-size:clamp(17px,1.3vw,20px)}
 .key{margin-top:26px}
+.key>div+div{margin-top:16px}
 .key dt{display:flex;align-items:center;gap:12px;color:var(--white);font:600 20px/1.3 var(--display)}
-.key dt::before{content:"";flex:none;width:26px;height:18px;background:#7d7a72}
-.key dt.rod::before{width:20px;height:20px;margin-inline:3px;border-radius:50%;background:#e8e4da}
+.key dt::before{content:"";flex:none;width:26px;height:18px;background:linear-gradient(90deg,#9a4a2e 9px,var(--black) 9px 17px,#cdb083 17px)}
+.key dt.rod::before{width:20px;height:20px;margin-inline:3px;border-radius:50%;background:#8b8a90}
 .key dt.seal::before{border-radius:6px;background:var(--gold-light)}
-.key dd{margin:2px 0 16px 38px}
-/* Never taller than the screen, so that the joint and its sliders are seen together */
-.model{position:relative;overflow:hidden;width:100%;aspect-ratio:1.15;max-height:max(240px,calc(100svh - var(--head) - 24px));background:#26241f}
-.model svg{display:block;width:100%;height:100%}
-@media (max-height:500px){.model svg>path:last-child{display:none}} /* on a short screen the two arrows would be cut in half */
-.model.live{overflow:visible;background:radial-gradient(closest-side at 50% 44%,#38332a,#141414)}
-.model.live svg{visibility:hidden} /* it keeps the room it had */
-.model canvas{position:absolute;inset:0;width:100%;height:calc(100% - 76px);cursor:grab;touch-action:pan-y pinch-zoom}
+.key dt.move::before{background:linear-gradient(var(--gold-light),var(--gold-light)) 50%/100% 3px no-repeat,conic-gradient(from 45deg at 0 50%,var(--gold-light) 25%,#0000 0) 0/9px 100% no-repeat,conic-gradient(from 225deg at 100% 50%,var(--gold-light) 25%,#0000 0) 100%/9px 100% no-repeat}
+.key dd{margin:2px 0 0 38px}
+.model{position:relative;overflow:hidden;width:100%;aspect-ratio:1.15;background:var(--charcoal)}
+.model canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s;cursor:grab;touch-action:pan-y pinch-zoom}
 .model canvas:active{cursor:grabbing}
-.joint .hint{position:absolute;right:0;top:0;margin:0;color:var(--gold-light);font-size:16px;font-weight:600;pointer-events:none;transition:opacity .4s}
-.joint .used .hint{opacity:0}
-.controls{position:absolute;left:0;right:0;bottom:0;display:grid;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px clamp(14px,2vw,28px)}
-.controls label{margin:0;color:var(--white);font-size:16px;line-height:1.3}
+.model.on canvas{opacity:1}
+.hint{position:absolute;left:0;bottom:0;margin:0;padding:12px 18px 0 0;background:var(--charcoal);color:var(--gold-light);font-size:16px;font-weight:600;pointer-events:none;transition:opacity .4s}
+.used .hint{opacity:0}
+.controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px clamp(20px,2.4vw,40px);align-items:start;margin:20px 0 0}
+.controls fieldset{display:flex;flex-wrap:wrap;gap:4px;min-width:0;margin:0;padding:0;border:0}
+.controls legend,.controls label{margin:0;padding:0 0 4px;color:var(--white);font-size:16px;font-weight:700;line-height:1.4}
+.controls legend span{color:var(--gold-light)}
 .controls input{display:block;width:100%;height:44px;min-height:0;margin:0;padding:0;border:0;background:none;accent-color:var(--gold);cursor:pointer;-webkit-appearance:auto;appearance:auto;outline-offset:-2px}
-@media (forced-colors:none){ /* the same slider in every browser */
+.controls label input{margin-top:4px}
+.controls [type=radio]{width:44px}
+@media (forced-colors:none){ /* the same in every browser */
   .controls input{-webkit-appearance:none;appearance:none}
+  .controls [type=radio]{border:6px solid var(--charcoal);border-radius:50%;background:#b28e2d;box-shadow:inset 0 0 0 1px rgb(255 255 255/.28)}
+  .controls [type=radio]:checked{box-shadow:0 0 0 3px var(--gold-light)}
+  .controls .stone{background:#cbc3b0}
+  .controls .terracotta{background:#8c4c38}
+  .controls .anthracite{background:#3a3b3e}
   .controls input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#77705f}
   .controls input::-moz-range-track{height:4px;border-radius:2px;background:#77705f}
   .controls input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border:0;border-radius:50%;background:var(--gold-light)}
   .controls input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--gold-light)}
+}
+@media (min-height:480px){
+  .film{height:calc(480svh - var(--head));padding:0}
+  .film .bench{position:sticky;top:var(--head);display:block;width:auto;height:calc(100svh - var(--head));overflow:hidden}
+  .film .model{position:absolute;inset:0;aspect-ratio:auto}
+  .film .model img{position:absolute;inset:0 0 0 auto;width:62%;height:100%;object-fit:cover;transition:opacity .6s}
+  .film .model.on img{opacity:0}
+  .film .bench::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,var(--charcoal) 24%,rgb(20 20 20/.86) 38%,rgb(20 20 20/0) 57%);pointer-events:none}
+  .film .words{position:absolute;z-index:2;left:max(var(--gut),(100% - var(--max))/2);top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;width:min(29em,37%);padding-left:34px;pointer-events:none}
+  /* how far the film has got, as a bead of sealant */
+  .film .words::before,.film .words::after{content:"";position:absolute;left:0;top:14%;bottom:14%;width:var(--bead);border-radius:3px;background:var(--line)}
+  .film .words::after{background:var(--gold);clip-path:inset(0 0 calc(100% - 100%*var(--q,0)) 0 round 3px)}
+  .film .key{display:grid;margin-top:clamp(20px,4vh,44px)}
+  .film .key>div{grid-area:1/1;margin:0;opacity:0;transform:translateY(12px);transition:opacity .35s,transform .45s var(--ease)}
+  .film .key>.now{opacity:1;transform:none}
+  .film .key dt{font-size:clamp(22px,1.9vw,32px)}
+  .film .key dd{font-size:clamp(17px,1.3vw,20px)}
+  .film .controls{opacity:0;transition:opacity .4s}
+  .film.live .controls{opacity:1;pointer-events:auto}
+  .film .hint{left:auto;right:max(var(--gut),(100% - var(--max))/2);top:18px;bottom:auto;padding:8px 14px;background:rgb(20 20 20/.72);opacity:0}
+  .film.live .model:not(.used) .hint{opacity:1}
 }
 
 /* ---------- 7 About: a window set into a gold wall, sealed all round ---------- */
@@ -163,6 +213,22 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .projects{padding-bottom:var(--space)}
 .projects,.about,.enquire{scroll-margin-top:32px}
 .projects h2{margin-bottom:clamp(30px,3.4vw,52px);text-align:center}
+/* Two projects shown in full: the name among the photos, and a bead run along the joint below them */
+.case{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--joint);margin-bottom:var(--joint)}
+.albans{grid-template-rows:calc(var(--w)*.42) minmax(calc(var(--w)*.3),auto)}
+.albans .site{grid-area:1/1/2/4}
+.albans .walk{grid-area:1/4}
+.albans .name{grid-area:2/1/3/3}
+.lodge{grid-template-rows:minmax(calc(var(--w)*.2),auto) calc(var(--w)*.31)}
+.lodge .site{grid-area:1/1/3/3}
+.lodge .name{grid-area:1/3/2/5;padding-left:clamp(12px,1.8vw,28px)}
+.name{display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,2.3vw,36px) clamp(12px,1.8vw,28px) clamp(20px,2.3vw,36px) 0}
+.name h3{max-width:11em;font-size:clamp(32px,3.7vw,58px);line-height:1.02;letter-spacing:-.015em}
+.name p{margin-top:12px;max-width:33em;font-size:clamp(17px,1.3vw,20px)}
+.name .for{margin-top:14px;color:var(--gold-light);font-size:clamp(18px,1.45vw,23px);font-weight:700}
+.albans .seam img{object-position:34% 50%}
+.lodge .site img{object-position:64% 50%}
+.case::after{content:"";position:absolute;left:0;right:0;top:calc(100% + var(--joint)/2 - 2px);height:4px;background:var(--gold);pointer-events:none}
 .wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(calc(var(--w)*.31),auto) calc(var(--w)*.335) calc(var(--w)*.33) calc(var(--w)*.25);gap:var(--joint)}
 .tile{position:relative;background:var(--panel)}
 .tile.two{grid-column:span 2}
@@ -171,6 +237,7 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .tile a:focus-visible{z-index:3}
 .tile img{transition:transform .7s var(--ease)}
 .tile a:hover img{transform:scale(1.03)}
+.deep .tile img{height:112%}
 .tile .icon{position:absolute;right:0;top:0;width:48px;height:48px;padding:13px;background:var(--charcoal);color:var(--gold-light);opacity:0;transition:opacity .2s}
 .tile a:hover .icon,.tile a:focus-visible .icon{opacity:1}
 .tile figcaption{position:absolute;left:0;bottom:0;z-index:1;max-width:100%;padding:12px 18px 0 0;background:var(--charcoal);color:var(--white);font:600 17px/1.25 var(--display);pointer-events:none}
@@ -350,9 +417,14 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
 
   /* The words come first, then the building, its roof always just below them */
   .hero{display:block;justify-items:normal;align-content:normal;min-height:0;padding:clamp(36px,6vw,64px) var(--gut) 0}
-  .hero::before{display:none}
+  .hero::before,.hero.flies::before{display:none}
   .hero picture{position:relative;inset:auto;display:block;height:112vw;margin:calc(18px - 66vw) calc(-1*var(--gut)) 0}
   .hero picture img{object-position:50% 0}
+  .hero:not(.short) picture{-webkit-mask-image:linear-gradient(rgb(0 0 0/0),#000 40%);mask-image:linear-gradient(rgb(0 0 0/0),#000 40%)} /* its sky fades into the page */
+  .hero.flies .words{text-shadow:0 0 16px rgb(20 20 20/.9),0 0 3px rgb(20 20 20/.8)} /* it moves over the sunlit building */
+  .hero.flies .btn{text-shadow:none}
+  .hero.flies picture{position:sticky;top:min(var(--head),100svh - 112vw)}
+  .hero.flies picture img{position:static;height:100%}
   .hero h1{font-size:clamp(38px,11.9vw,92px)}
   .hero h1{font-size:clamp(38px,min(11.9vw,15svh),92px)}
   .hero h1 small{font-size:clamp(17px,2.6vw,22px)}
@@ -368,8 +440,9 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
   .card+.card .shot{height:calc(var(--w)*.5)}
   .card .words{padding-top:22px}
 
-  .joint{grid-template-columns:minmax(0,1fr);row-gap:28px}
-  .model{aspect-ratio:1.02}
+  .bench{grid-template-columns:minmax(0,1fr);row-gap:28px}
+  .view::before{background:linear-gradient(0deg,rgb(20 20 20/.94) 22%,rgb(20 20 20/0) 56%)}
+  .view .caption{left:var(--gut);right:var(--gut);top:auto;bottom:64px;width:auto;max-width:11em;transform:none;font-size:clamp(28px,7.6vw,48px)}
   .slab{padding-block:52px}
   .window{aspect-ratio:.78}
   .window img{object-position:13% 50%}
@@ -392,6 +465,25 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
   .steps ol{grid-template-columns:repeat(2,minmax(0,1fr))}
   .asked{grid-template-columns:minmax(0,1fr)}
 }
+@media (max-width:940px) and (min-height:480px){
+  /* The joint at the top, and the words for each step in turn below it */
+  .film .bench::before{background:linear-gradient(0deg,var(--charcoal) 30%,rgb(20 20 20/.86) 40%,rgb(20 20 20/0) 58%)}
+  .film .words{left:var(--gut);right:var(--gut);top:auto;bottom:44px;display:grid;width:auto;padding-left:24px}
+  .film .words::before,.film .words::after{top:4px;bottom:4px}
+  .film .intro,.film .key{grid-area:1/1;align-self:end;margin:0}
+  .film .intro{transition:opacity .35s}
+  .film.begun .intro{opacity:0}
+  .film .hint{top:0;right:0}
+  .film .controls{margin-left:-38px}
+  .film .model img{inset:0 0 auto;width:100%;height:64%}
+}
+@media (min-width:941px) and (min-height:480px) and (max-height:719.9px){ /* a low window: the steps take the place of the introduction */
+  .film .words{display:grid;align-content:center}
+  .film .words::before,.film .words::after{top:9%;bottom:9%}
+  .film .intro,.film .key{grid-area:1/1;align-self:center;margin:0}
+  .film .intro{transition:opacity .35s}
+  .film.begun .intro{opacity:0}
+}
 @media (min-width:700px) and (max-width:810px){.tile figcaption{padding-right:4px;font-size:15px}}
 
 /* ---------- 15 Phone ---------- */
@@ -401,6 +493,7 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
   .hero .quote{grid-template-columns:minmax(0,1fr)}
   .hero .quote .btn:first-child{min-height:64px;font-size:clamp(18px,5.4vw,21px)}
   .hero picture{height:138vw}
+  .hero.flies picture{top:min(var(--head),100svh - 138vw)}
   .hero p{margin-top:12px}
   .services{display:block}
   .services h2{margin-bottom:26px}
@@ -418,6 +511,15 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
 
   .wall{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(max(172px,calc(var(--w)*.56)),auto)) calc(var(--w)*.42) calc(var(--w)*.72) calc(var(--w)*.62) calc(var(--w)*.5) calc(var(--w)*.56)}
   .tile.two,.tile.all{grid-column:1/-1}
+  .case{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .case+.case{margin-top:26px}
+  .albans{grid-template-rows:auto calc(var(--w)*.64) calc(var(--w)*.66) calc(var(--w)*.72)}
+  .lodge{grid-template-rows:auto calc(var(--w)*.7) calc(var(--w)*.62)}
+  .case .name{grid-area:1/1/2/3;padding:0 0 20px}
+  .case .site{grid-area:2/1/3/3}
+  .case .walk{grid-area:3/1}
+  .case .frame{grid-area:3/2}
+  .case .seam{grid-area:4/1/5/3}
   .tile figcaption{padding:10px 8px 0 0;font-size:16px}
   .viewer .bar{gap:12px}
   .viewer p{font-size:17px;text-wrap:wrap}
@@ -458,17 +560,22 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
   html{scroll-padding-bottom:88px}
   .hero:not(.short){z-index:6;background:var(--charcoal)}
   .about .btn,.next,.short .quote .btn:first-child{display:none}
-  .askbar{display:block;position:sticky;bottom:0;z-index:5;padding:10px var(--gut) max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--charcoal)}
+  .askbar{display:block;position:sticky;bottom:0;z-index:5;padding:10px var(--gut) max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgb(20 20 20/.996)}
   .askbar .btn{width:100%}
+  /* once the words and their button have gone, this one takes over */
+  .hero.past:not(.short){z-index:auto}
+  .view .caption{bottom:calc(116px + 100lvh - 100svh)}
+  .film .words{bottom:100px}
 }
 
 /* ---------- 16 Movement: decoration only, and off for anyone who asks for less of it ---------- */
-.services::after,.tile.all::before,.tile.all::after,.address::after{clip-path:inset(0);transition:clip-path 1.2s var(--ease)}
+.services::after,.case::after,.tile.all::before,.tile.all::after,.address::after{clip-path:inset(0);transition:clip-path 1.2s var(--ease)}
 .tile.all::after{transition-delay:.35s}
-.wait.services::after,.wait.tile.all::before,.wait.tile.all::after,.wait.address::after{clip-path:inset(0 100% 0 0 round 0 5px 5px 0);transition:none}
+.wait.services::after,.wait.case::after,.wait.tile.all::before,.wait.tile.all::after,.wait.address::after{clip-path:inset(0 100% 0 0 round 0 5px 5px 0);transition:none}
 .wait.window::before,.wait.window::after{--run:0deg;--rest:0;transition:none}
 @media (prefers-reduced-motion:no-preference){
   html{scroll-behavior:smooth}
+  html.films{scroll-behavior:auto} /* a link goes straight to its section, without playing the films on the way */
   .hero::after{animation:run 1.5s var(--ease) .25s backwards}
 }
 @media (prefers-reduced-motion:reduce){
@@ -499,9 +606,12 @@ html:has(.viewer[open]){overflow:hidden;scrollbar-gutter:stable}
   .top{position:static!important}
   .hero{min-height:0!important;padding-block:0 32px!important}
   .hero h1{font-size:44px!important}
-  .hero::before,.hero picture,.mail picture,.nav,.quick,.menu,.acts,.btn,.askbar,.copy,.enquire,.model canvas,.controls,.hint{display:none!important}
+  .hero::before,.hero picture,.flight,.mail picture,.nav,.quick,.menu,.acts,.btn,.askbar,.copy,.enquire,.model canvas,.controls,.hint,.film .bench::before,.film .words::before,.film .words::after{display:none!important}
+  .film,.film .bench{position:static!important;height:auto!important;padding:0!important}
+  .film .words,.film .model{position:static!important;width:auto!important}
+  .film .key>div,.film .intro{opacity:1!important;transform:none!important;grid-area:auto!important}
   .model{max-width:420px}
-  .model.live svg{visibility:visible!important}
+  .film .model img{display:block!important}
   h2,h3{break-after:avoid}
-  .card,.tile,.window{break-inside:avoid}
+  .card,.tile,.window,.name{break-inside:avoid}
 }

@@ -14,47 +14,53 @@
         watcher.unobserve(target);
       }
     }, { threshold: 0.45 });
-    for (const joint of all('.services, .window, .tile.all, .address')) {
+    for (const joint of all('.services, .window, .case, .tile.all, .address')) {
       if (joint.getBoundingClientRect().top < innerHeight) continue; // already on screen: leave it be
       joint.classList.add('wait');
       watcher.observe(joint);
     }
   }
 
-  // ---------- 3D: fetched after the page is ready, or when it comes near the screen, so the page itself stays quick ----------
-  // Without a graphics chip 3D is slow and jerky, so the still photo and the flat drawing stay. Firefox names the chip
-  // straight away, and other browsers when asked. The name goes no further than this
-  let chip;
+  // ---------- 3D: fetched after the page is ready, so the page itself stays quick ----------
+  // Without a graphics chip 3D is slow and jerky, so the still pictures stay. Firefox names the chip straight away,
+  // and other browsers when asked. The name goes no further than this
   const hasChip = () => {
-    if (chip !== undefined) return chip;
-    const gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     let name = gl?.getParameter(gl.RENDERER) || 'software';
     const more = name === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info');
     if (more) name = gl.getParameter(more.UNMASKED_RENDERER_WEBGL);
-    chip = !/software|swiftshader|llvmpipe|basic render/i.test(name);
-    return chip;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // it was only a question
+    return !/software|swiftshader|llvmpipe|basic render/i.test(name);
   };
-  const fetchScript = (name) => {
-    if (!hasChip()) return;
-    const script = document.createElement('script');
-    script.src = `/assets/js/${name}.js`;
-    document.head.append(script);
-  };
-  if (!calm && one('.hero:not(.short)') && !navigator.connection?.saveData) {
-    const ready = () => setTimeout(() => fetchScript('building'), 300);
+  const hero = one('.hero:not(.short)');
+  const joint = one('.joint');
+  if (hero && joint && !navigator.connection?.saveData && 'ResizeObserver' in window && hasChip()) {
+    // The two films need room to scroll, and it has to be there from the start or the page would jump later
+    const films = !calm && CSS.supports('overflow', 'clip') && CSS.supports('height', '1svh');
+    if (films) {
+      document.documentElement.classList.add('films');
+      hero.classList.add('flies');
+      joint.classList.add('film');
+    }
+    // If a file doesn't arrive, the page goes back to its still pictures
+    const undo = () => {
+      document.documentElement.classList.remove('films');
+      hero.classList.remove('flies');
+      joint.classList.remove('film');
+    };
+    const fetchAll = () => {
+      const names = ['lib/gsap.min', 'lib/ScrollTrigger.min', matchMedia('(hover: hover) and (pointer: fine)').matches && films && 'lib/lenis.min', films && 'tower', 'film', 'joint', 'stage'];
+      for (const name of names.filter(Boolean)) {
+        const script = document.createElement('script');
+        script.async = false; // they run in this order, whichever arrives first
+        script.src = `/assets/js/${name}.js`;
+        script.addEventListener('error', undo);
+        document.head.append(script);
+      }
+    };
+    const ready = () => setTimeout(fetchAll, 200);
     if (document.readyState === 'complete') ready();
     else addEventListener('load', ready);
-  }
-  const model = one('.model');
-  if (model && 'IntersectionObserver' in window) {
-    let stay;
-    const watcher = new IntersectionObserver((entries) => {
-      clearTimeout(stay);
-      if (!entries[entries.length - 1].isIntersecting) return;
-      // Not if they are only passing it, on the way down to the form
-      stay = setTimeout(() => { watcher.disconnect(); fetchScript('joint'); }, 350);
-    }, { rootMargin: '500px' });
-    watcher.observe(model);
   }
 
   // ---------- Menu underline: follows the section being read on the home page ----------

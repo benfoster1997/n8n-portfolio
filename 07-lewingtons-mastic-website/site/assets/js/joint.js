@@ -1,338 +1,387 @@
-// The joint on the home page, as a 3D model people can turn, open and close.
-// site.js loads this file only when the drawing comes near the screen, so it never slows the page down.
-// There is no library: two wall panels, a foam rod and a bead of sealant, drawn with the browser's own WebGL.
-// If a browser can't do that, the flat drawing in the page simply stays.
-(async () => {
-  const box = document.querySelector('.model');
-  const canvas = document.createElement('canvas');
-  const gl = box && canvas.getContext('webgl', { antialias: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
-  if (!gl) return;
-  let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The joint on the home page, as a live 3D model: a real one, between two kinds of brick at St Peter's Street.
+// The bricks are cut from the photo of that wall (see 3d/README.md). Sizes are in millimetres:
+// x runs to the right from the middle of the joint, y up, z out of the wall towards the visitor.
+(() => {
+  'use strict';
 
-  // ---------- The parts, in centimetres. x runs along the wall, y is up, and z comes out towards you ----------
-  const JOINT = 2.4; // the gap when nothing has moved
-  const PANEL = { long: 5.4, deep: 5.2, top: 2.6, bottom: -3.4, edge: 0.16 };
-  const SEALANT_TOP = 0.75; // cut lower than the panels, so the rod behind it can be seen
-  const ROD = { size: 1.5, at: -3.25, top: 3.7 }; // a quarter wider than the gap, so it is squeezed in and stays put
-  const [WALL, CUT, FOAM, BEAD, BEAD_CUT] = [0, 1, 2, 3, 4]; // surfaces, as the shader below knows them
+  const COMMON = `#version 300 es
+precision highp float;
+const float A = 150., W = 512., H = 300., DEEP = 102.;
+uniform mat4 uView;
+uniform vec3 uEye, uLamp, uTip, uAxis, uSeal;
+uniform float uLine, uJ, uCut, uRod, uBead, uTool, uGun, uThin, uPool, uScan;
+uniform sampler2D uBricks, uRelief;
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1.)), f.x), f.y); }
+// the pictures are dense next to the joint and looser away from it
+vec2 spot(float side, float a, float y) {
+  float u = clamp(log(1. + max(a, 0.) / A) / log(1. + W / A), .001, .998) * .5;
+  return vec2(side < 0. ? u : .5 + u, .5 - .5 * sign(y) * log(1. + abs(y) / A) / log(1. + H / A));
+}
+float high(float side, float a, float y) { return textureLod(uRelief, spot(side, a, y), 0.).r; }
+// ---- the sealant and the foam rod: their shape across the joint (s from -1 to 1)
+float rodR() { return 156. / uJ; }
+float rodZ() { return -10.5 - 13. ; }
+float front(float s, float y) {
+  float round_ = 1. - s * s;
+  float raw = 1.1 + 2.0 * sqrt(max(round_, 0.)) + .34 * sin(y * .55 + sin(y * .13) * 2.) * round_ + .5 * (noise(vec2(y * .16, s * 1.5)) - .5);
+  float slim = clamp((uJ - 10.) / 10., -.4, .4);
+  float tooled = -.7 - (2.3 + 5.5 * slim) * round_;
+  return mix(tooled, raw, smoothstep(-3., 5., uTool - y));
+}
+float back(float s) { return max(rodZ() + rodR() * sqrt(max(1. - s * s, 0.)), -15.5); }
+// ---- light
+// what the two edges of the joint let through to a point inside it
+float slot(vec3 p) {
+  if (p.z > -.3) return 1.;
+  float x = p.x - p.z * uLamp.x / uLamp.z, soft = .7 + .10 * -p.z;
+  return smoothstep(-soft, soft, uJ - abs(x));
+}
+float open_(vec3 p) { float d = max(-p.z, 0.); return uJ / sqrt(uJ * uJ + d * d * 1.3); }
+// the shadow of the gun or the tool: a rounded rod standing on uTip
+float shade(vec3 p) {
+  if (uGun <= 0.) return 1.;
+  vec3 w = p - uTip; float b = dot(uLamp, uAxis), d = dot(uLamp, w), e = dot(uAxis, w), k = 1. - b * b;
+  float t = max((b * e - d) / k, 0.), s = clamp(e + b * t, 0., 190.);
+  t = max(dot(uTip + uAxis * s - p, uLamp), 0.);
+  float r = uThin > .5 ? mix(1., 7., min(s / 12., 1.)) : s < 62. ? mix(3.2, 9., s / 62.) : 25., gap = length(p + uLamp * t - uTip - uAxis * s) - r;
+  return mix(1., smoothstep(-1., 1.5 + t * .16, gap), uGun * smoothstep(0., 4., t));
+}
+vec3 WARM = vec3(1., .86, .66);
+vec3 soft(vec3 r) { return mix(vec3(.05, .047, .043), vec3(.62, .58, .52), smoothstep(-.1, .95, r.y)) + vec3(1., .86, .66) * 1.7 * pow(max(dot(r, uLamp), 0.), 18.); }`;
 
-  let points; // seven numbers for each corner: where it is, which way it faces, and its surface
-  const face = (surface, corners, normals) => {
-    for (const i of [0, 1, 2, 0, 2, 3]) points.push(...corners[i], ...(normals.length === 4 ? normals[i] : normals[0]), surface);
-  };
+  const LAST = `
+vec3 finish(vec3 c, vec3 p) {
+  // a pool of light on a dark wall, fading into the colour of the page
+  float d = length(vec2(p.x * .82, p.y)) / uPool;
+  c = mix(vec3(.0070), c, exp(-d * d * .95));
+  c = mix(c, .24 + .76 * (1. - exp(-(c - .24) / .76)), step(.24, c));
+  c = mix(c * 12.92, 1.055 * pow(max(c, .0031308), vec3(1. / 2.4)) - .055, step(.0031308, c));
+  return c + (hash(gl_FragCoord.xy) - .5) / 170.;
+}`;
 
-  // A panel seen from above is a rectangle with a small bevel on the corner beside the joint. side: -1 left, 1 right
-  const panel = (side, gap) => {
-    const { long, deep, top, bottom, edge } = PANEL;
-    const near = side * gap / 2;
-    const far = side * (gap / 2 + long);
-    const outline = [[near, -deep], [near, -edge], [near + side * edge, 0], [far, 0], [far, -deep]];
-    outline.forEach(([x, z], i) => {
-      const [x2, z2] = outline[(i + 1) % outline.length];
-      const size = Math.hypot(x2 - x, z2 - z);
-      const facing = [side * (z - z2) / size, 0, side * (x2 - x) / size];
-      face(WALL, [[x, bottom, z], [x2, bottom, z2], [x2, top, z2], [x, top, z]], [facing]);
-    });
-    for (const [y, up] of [[top, 1], [bottom, -1]]) {
-      face(CUT, [[near, y, -deep], [near, y, -edge], [far, y, -edge], [far, y, -deep]], [[0, up, 0]]);
-      face(CUT, [[near, y, -edge], [near + side * edge, y, 0], [far, y, 0], [far, y, -edge]], [[0, up, 0]]);
-    }
-  };
-
-  const rod = (gap) => {
-    const wide = Math.min(gap / 2, ROD.size);
-    const deep = ROD.size + (ROD.size - wide) * 0.5; // squeezed one way, it grows the other
-    const around = (i) => { const a = i / 40 * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; };
-    for (let i = 0; i < 40; i += 1) {
-      const [[c, s], [c2, s2]] = [around(i), around(i + 1)];
-      const at = (x, z, y) => [x * wide, y, ROD.at + z * deep];
-      face(FOAM, [at(c, s, PANEL.bottom), at(c2, s2, PANEL.bottom), at(c2, s2, ROD.top), at(c, s, ROD.top)],
-        [[c, 0, s], [c2, 0, s2], [c2, 0, s2], [c, 0, s]]);
-      for (const [y, up] of [[ROD.top, 1], [PANEL.bottom, -1]]) face(FOAM, [at(0, 0, y), at(c, s, y), at(c2, s2, y), at(0, 0, y)], [[0, up, 0]]);
-    }
-    return ROD.at + deep; // the front of the rod
-  };
-
-  // Stuck to both sides and to nothing behind. Pulled wider it thins in the middle, and pushed together it bulges
-  const bead = (gap, rodFront) => {
-    const pull = gap / JOINT - 1;
-    const hollow = 0.26 + pull * 1.7;
-    const front = (u) => -0.14 - hollow * (1 - u * u);
-    const back = (u) => rodFront - 1.25 * (1 - Math.sqrt(1 - (0.93 * u) ** 2));
-    const x = (u) => u * gap / 2;
-    const facing = (u) => { const slope = -2 * hollow * u / (gap / 2); const size = Math.hypot(slope, 1); return [slope / size, 0, 1 / size]; };
-    for (let i = 0; i < 24; i += 1) {
-      const [u, v] = [i / 12 - 1, (i + 1) / 12 - 1];
-      face(BEAD, [[x(u), PANEL.bottom, front(u)], [x(v), PANEL.bottom, front(v)], [x(v), SEALANT_TOP, front(v)], [x(u), SEALANT_TOP, front(u)]],
-        [facing(u), facing(v), facing(v), facing(u)]);
-      for (const [y, up] of [[SEALANT_TOP, 1], [PANEL.bottom, -1]]) face(BEAD_CUT, [[x(u), y, front(u)], [x(v), y, front(v)], [x(v), y, back(v)], [x(u), y, back(u)]], [[0, up, 0]]);
-    }
-  };
-
-  const build = (opening) => {
-    points = [];
-    const gap = JOINT * (1 + opening);
-    panel(-1, gap);
-    panel(1, gap);
-    bead(gap, rod(gap));
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.DYNAMIC_DRAW);
-  };
-
-  // ---------- Light and surfaces ----------
-  const shader = (type, text) => {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, text);
-    gl.compileShader(s);
-    return s;
-  };
-  const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, `
-    attribute vec3 place, facing; attribute float surface;
-    uniform mat3 turn; uniform vec4 lens; uniform float distance; // lens: zoom across, zoom up, middle across, middle up
-    varying vec3 p, n, seen; varying float kind;
-    void main() {
-      p = place; kind = surface; n = turn * facing; seen = turn * place;
-      float away = distance - seen.z;
-      gl_Position = vec4((seen.xy - lens.zw * away) * lens.xy, (away - distance) * away / 16., away);
-    }`));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
-    precision highp float;
-    uniform float gap, distance; varying vec3 p, n, seen; varying float kind;
-    float dot3(vec3 q) { q = fract(q * .3183099 + .1) * 17.; return fract(q.x * q.y * q.z * (q.x + q.y + q.z)); }
-    float grain(vec3 q) {
-      vec3 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
-      vec2 o = vec2(0., 1.);
-      return mix(mix(mix(dot3(i), dot3(i + o.yxx), f.x), mix(dot3(i + o.xyx), dot3(i + o.yyx), f.x), f.y),
-                 mix(mix(dot3(i + o.xxy), dot3(i + o.yxy), f.x), mix(dot3(i + o.xyy), dot3(i + o.yyy), f.x), f.y), f.z);
-    }
-    // The stones in cut concrete: how far we are from the nearest one's edge, and how pale it is
-    vec2 stone(vec2 q) {
-      vec2 best = vec2(9., 0.);
-      for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) {
-        vec2 at = floor(q) + vec2(float(a), float(b));
-        float size = dot3(vec3(at, 3.)), shade = dot3(vec3(at, 9.));
-        vec2 from = at + .2 + .6 * vec2(dot3(vec3(at, 1.)), shade) - q;
-        from = vec2(from.x + from.y * (size - .5), from.y - from.x * (shade - .5)); // no two the same shape
-        float edge = length(from) - .1 - .34 * size;
-        if (edge < best.x) best = vec2(edge, shade);
-      }
-      return best;
-    }
-    void main() {
-      vec3 face = normalize(n), eye = normalize(vec3(0., 0., distance) - seen), sun = normalize(vec3(-.55, .62, .8));
-      float fine = grain(p * 11.) * .5 + grain(p * 27.) * .5, broad = grain(p * 1.1);
-      vec3 colour; float shine = 0.;
-      if (kind < .5) colour = vec3(.072, .067, .06) * (.72 + .3 * broad + .3 * fine);
-      else if (kind < 1.5) {
-        colour = vec3(.165, .152, .13) * (.78 + .4 * fine);
-        vec2 q = p.xz + .12 * vec2(grain(p * 3.), grain(p * 3. + 9.)), small = stone(q * 3.7), large = stone(q * 1.45 + 5.);
-        colour = mix(colour, mix(vec3(.07, .063, .054), vec3(.3, .275, .23), small.y) * (.85 + .25 * fine), smoothstep(.05, -.05, small.x) * .8);
-        colour = mix(colour, mix(vec3(.055, .05, .045), vec3(.25, .225, .185), large.y) * (.85 + .25 * fine), smoothstep(.03, -.03, large.x) * .9);
-      }
-      else if (kind < 2.5) colour = vec3(.4, .388, .36) * (.88 + .2 * fine);
-      else if (kind < 3.5) { colour = vec3(.33, .185, .017); shine = 1.; }
-      else { colour = vec3(.36, .205, .03) * (.95 + .1 * fine); shine = .2; }
-
-      // Inside the gap it gets darker the further in you look, from the front or from the cut top
-      float inside = step(abs(p.x), gap / 2. + .01) * step(p.y, 2.6);
-      float depth = min(max(-p.z - .1, 0.), max(2.6 - p.y, 0.));
-      float open = mix(1., 1. / (1. + .3 * depth + .22 * depth * depth), inside);
-      if (kind > 2.5) open = mix(.55, 1., smoothstep(1., .72, abs(p.x) / (gap / 2.))) * (kind > 3.5 ? .9 : 1.);
-
-      float lit = max(dot(face, sun), 0.);
-      vec3 light = vec3(1., .95, .86) * lit * 1.75 * mix(1., open, .85)
-                 + mix(vec3(.13, .115, .095), vec3(.34, .36, .4), face.y * .5 + .5) * open
-                 + vec3(.1, .13, .19) * max(dot(face, normalize(vec3(.9, .1, .25))), 0.) * open;
-      colour *= light;
-      // Two tall windows reflected in the bead, so a bright line runs down it and slides across as it turns
-      float across = reflect(-eye, face).x;
-      vec2 off = vec2((across + .3) / .11, (across - .42) / .07);
-      off *= off; // not pow(): it may give anything at all for a number below zero
-      float glint = exp(-off.x) * .5 + exp(-off.y) * .22;
-      float rim = pow(1. - max(dot(face, eye), 0.), 4.) * .2;
-      colour += vec3(1., .84, .5) * (glint + rim) * shine * open;
-      colour = colour / (colour + .82) * 1.62; // softens the brightest parts, as film does
-      gl_FragColor = vec4(pow(colour, vec3(1. / 2.2)), 1.);
-    }`));
-  gl.linkProgram(program);
-  // The graphics chip gets ready in the background, so that scrolling never stutters
-  const quietly = gl.getExtension('KHR_parallel_shader_compile');
-  while (quietly && !gl.isContextLost() && !gl.getProgramParameter(program, quietly.COMPLETION_STATUS_KHR)) await new Promise((done) => { setTimeout(done, 30); });
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  [['place', 3, 0], ['facing', 3, 12], ['surface', 1, 24]].forEach(([name, size, from]) => {
-    const at = gl.getAttribLocation(program, name);
-    gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(at, size, gl.FLOAT, false, 28, from);
-  });
-  const set = Object.fromEntries(['turn', 'lens', 'gap', 'distance'].map((name) => [name, gl.getUniformLocation(program, name)]));
-  gl.enable(gl.DEPTH_TEST);
-
-  // ---------- The view ----------
-  const REST = { turn: -28, tilt: 31, opening: 0 };
-  const LIMIT = { turn: [-65, 65], tilt: [8, 62] };
-  const AWAY = 40; // from the eye to the model
-  // Keep the whole model in the picture at every angle. It is measured with the joint fully open, so opening it never moves the camera
-  const corners = [];
-  for (const x of [-1, 1].map((side) => side * (JOINT * 1.25 / 2 + PANEL.long))) for (const y of [PANEL.top, PANEL.bottom]) for (const z of [0, -PANEL.deep]) corners.push([x, y, z]);
-  for (const x of [-ROD.size, ROD.size]) for (const z of [-ROD.size, ROD.size]) corners.push([x, ROD.top, ROD.at + z]);
-  const frame = (m, shape) => {
-    const seen = corners.map((c) => [0, 1, 2].map((row) => c[0] * m[row] + c[1] * m[row + 3] + c[2] * m[row + 6]));
-    const [across, up] = [0, 1].map((i) => { const at = seen.map((c) => c[i] / (AWAY - c[2])); return [Math.min(...at), Math.max(...at)]; });
-    const zoom = 1.96 * Math.min(1 / (across[1] - across[0]), 1 / (up[1] - up[0]) / shape);
-    return [zoom, zoom * shape, (across[0] + across[1]) / 2, (up[0] + up[1]) / 2];
-  };
-  const want = { ...REST };
-  const now = { ...REST };
-  let built = null;
-  let waiting = 0;
-  const draw = () => {
-    if (built !== now.opening) { build(now.opening); built = now.opening; }
-    const [a, b] = [now.turn, now.tilt].map((degrees) => degrees * Math.PI / 180);
-    const [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const m = [ca, sb * sa, -cb * sa, 0, cb, sb, sa, -sb * ca, cb * ca];
-    gl.uniformMatrix3fv(set.turn, false, m);
-    gl.uniform4f(set.lens, ...frame(m, canvas.width / canvas.height));
-    gl.uniform1f(set.gap, JOINT * (1 + now.opening));
-    gl.uniform1f(set.distance, AWAY);
-    gl.drawArrays(gl.TRIANGLES, 0, points.length / 7);
-  };
-  // On a device that can only draw it slowly, nothing glides or moves by itself: it goes straight to where it is asked to be
-  let late = 0;
-  let before = 0; // when the last picture was drawn, or 0 if it has been standing still since
-  const watchSpeed = (time) => {
-    late = Math.max(0, late + (before && time - before > 42 ? 1 : -1));
-    before = time;
-    if (late > 7) calm = true;
-  };
-  // Move part of the way at each step, so a flick of the finger settles softly. Then stop: nothing runs while nothing changes
-  const step = (time) => {
-    waiting = 0;
-    const passed = before ? Math.min(time - before, 250) : 16; // after a rest, start with one small step
-    watchSpeed(time);
-    const part = 1 - Math.exp(-passed / 70); // the same speed on every screen
-    let moving = false;
-    for (const key of Object.keys(want)) {
-      const left = want[key] - now[key];
-      const close = Math.abs(left) < (key === 'opening' ? 0.0008 : 0.05);
-      now[key] = calm || close ? want[key] : now[key] + left * part;
-      moving ||= !close && !calm;
-    }
-    draw();
-    if (moving) refresh();
-    else before = 0;
-  };
-  const refresh = () => { waiting ||= requestAnimationFrame(step); };
-
-  // ---------- Controls: three sliders for everyone, and dragging the model itself ----------
-  const slider = (name, [min, max], change) => {
-    const label = document.createElement('label');
-    const words = document.createElement('span');
-    const input = document.createElement('input');
-    words.textContent = name;
-    Object.assign(input, { type: 'range', min, max, step: 1 });
-    input.addEventListener('input', () => { touched(); change(+input.value); say(); refresh(); });
-    // Android moves a slider as soon as a thumb lands on it. If the thumb is only scrolling past, put everything back
-    let held = [REST, false];
-    input.addEventListener('pointerdown', () => { held = [show ? REST : { ...want }, box.classList.contains('used')]; });
-    input.addEventListener('pointercancel', () => { Object.assign(want, held[0]); box.classList.toggle('used', held[1]); say(); refresh(); });
-    label.append(words, input);
-    return { label, input };
-  };
-  let show = 0; // the short demonstration when it first appears
-  const touched = () => { cancelAnimationFrame(show); show = 0; box.classList.add('used'); };
-  const follow = () => { turnSlider.input.value = want.turn; tiltSlider.input.value = want.tilt; gapSlider.input.value = want.opening * 100; };
-  const say = () => { // the same in words, for screen readers
-    follow();
-    const percent = Math.round(want.opening * 100);
-    gapSlider.input.setAttribute('aria-valuetext', percent ? `${Math.abs(percent)}% ${percent > 0 ? 'wider' : 'narrower'}` : 'As built');
-    turnSlider.input.setAttribute('aria-valuetext', `${Math.abs(Math.round(want.turn))}° ${want.turn < 0 ? 'left' : 'right'}`);
-    tiltSlider.input.setAttribute('aria-valuetext', `${Math.round(want.tilt)}° down`);
-  };
-  const turnSlider = slider('Turn', LIMIT.turn, (value) => { want.turn = value; });
-  const tiltSlider = slider('Tilt', LIMIT.tilt, (value) => { want.tilt = value; });
-  const gapSlider = slider('Joint width', [-25, 25], (value) => { want.opening = value / 100; });
-  const controls = document.createElement('div');
-  controls.className = 'controls';
-  controls.append(turnSlider.label, tiltSlider.label, gapSlider.label);
-  const hint = document.createElement('p');
-  hint.className = 'hint';
-  hint.textContent = 'Drag to turn';
-  hint.setAttribute('aria-hidden', 'true'); // the sliders called Turn and Tilt do the same job
-
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', '3D model of a sealed joint between two wall panels. A round foam rod sits inside the gap. In front of it, a bead of gold sealant fills the gap and is stuck to both panels.');
-  let from = null;
-  canvas.addEventListener('pointerdown', (event) => {
-    if (event.button) return;
-    from = event.isPrimary ? { x: event.clientX, y: event.clientY } : null; // a second finger is zooming the page
-    if (from) canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener('pointermove', (event) => {
-    if (!from) return;
-    if (!from.started) {
-      if (event.pointerType !== 'mouse' && Math.abs(event.clientX - from.x) < Math.max(8, Math.abs(event.clientY - from.y))) return; // a thumb that is only scrolling past
-      touched();
-      Object.assign(from, { started: true, turn: want.turn, tilt: want.tilt });
-    }
-    const across = 150 / canvas.clientWidth; // a swipe right across it turns it by 150 degrees
-    const hold = ([low, high], value) => Math.max(low, Math.min(high, value));
-    want.turn = hold(LIMIT.turn, from.turn + (event.clientX - from.x) * across);
-    want.tilt = hold(LIMIT.tilt, from.tilt + (event.clientY - from.y) * across * 0.7);
-    say();
-    refresh();
-  });
-  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { from = null; });
-
-  // ---------- Put it in place of the flat drawing ----------
-  const fit = () => {
-    const sharp = Math.min(devicePixelRatio || 1, 2);
-    const [w, h] = [canvas.clientWidth, canvas.clientHeight].map((size) => Math.max(1, Math.round(size * sharp)));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    draw();
-  };
-  canvas.addEventListener('webglcontextlost', () => { box.classList.remove('live'); for (const part of [canvas, controls, hint]) part.remove(); });
-  box.append(canvas, hint, controls);
-  box.classList.add('live');
-  say();
-  fit();
-  new ResizeObserver(fit).observe(canvas);
-
-  // On first sight it swings round, then opens and closes once. It is timed by the clock, so that it is over within five seconds
-  // on any device. Not for people who ask for less movement
-  if (!calm && 'IntersectionObserver' in window) {
-    const START = { turn: -62, tilt: 20 };
-    Object.assign(now, START);
-    Object.assign(want, START);
-    say();
-    draw();
-    const begin = () => {
-      watcher.disconnect();
-      if (box.classList.contains('used')) return;
-      const began = performance.now();
-      const between = (time, from, to) => { const at = calm ? 1 : Math.min(1, Math.max(0, (time - began - from) / (to - from))); return at * at * (3 - 2 * at); };
-      const play = (time) => {
-        watchSpeed(time);
-        const swing = between(time, 0, 1500);
-        for (const key of ['turn', 'tilt']) now[key] = want[key] = START[key] + (REST[key] - START[key]) * swing;
-        const pull = between(time, 1000, 4300);
-        now.opening = want.opening = pull < 1 ? 0.25 * Math.sin(pull * Math.PI * 2) : 0;
-        follow();
-        draw();
-        if (pull < 1) show = requestAnimationFrame(play);
-        else { show = before = 0; say(); }
-      };
-      show = requestAnimationFrame(play);
-    };
-    let stay;
-    const watcher = new IntersectionObserver((entries) => {
-      clearTimeout(stay);
-      if (entries[entries.length - 1].isIntersecting) stay = setTimeout(begin, 200); // not if they are only passing it
-    }, { threshold: 0.6 });
-    watcher.observe(box);
+  const WALL_V = COMMON + `
+layout(location = 0) in vec3 aAt;       // along, up, part: 0 the face, 1 the side in the joint
+uniform float uSide;
+out vec3 vP; out vec2 vS; flat out float vPart;
+void main() {
+  float y = aAt.y, a = aAt.x, h0 = high(uSide, 0., y);
+  vPart = aAt.z;
+  vec3 p;
+  if (aAt.z < .5) {
+    float h = high(uSide, a, y);
+    p = vec3(uSide * (uJ + a + (.82 - h) * 2.4 * exp(-a / 3.)), y, (h - .82) * 5. - 1.3 * exp(-a / 1.1));
+  } else {
+    float h = high(uSide, a, y);
+    p = vec3(uSide * (uJ + (.82 - mix(h0, h, smoothstep(0., 3., a))) * 2.4), y, (h0 - .82) * 5. - 1.3 - a);
   }
+  vP = p; vS = vec2(a, y);
+  gl_Position = uView * vec4(p, 1.);
+}`;
+  const WALL_F = COMMON + LAST + `
+uniform float uSide;
+in vec3 vP; in vec2 vS; flat in float vPart; out vec4 outc;
+void main() {
+  if (vP.y > uCut) discard;
+  float a = vS.x, y = vS.y, e = .55;
+  float h = high(uSide, a, y);
+  float dx = (high(uSide, a + e, y) - high(uSide, max(a - e, 0.), y)) / (2. * e) * 5., dy = (high(uSide, a, y + e) - high(uSide, a, y - e)) / (2. * e) * 5.;
+  float grain = noise(vP.xy * 3.1 + vP.z * 2.) - .5, gy = noise(vP.yx * 3.3 + 40. + vP.z) - .5;
+  dx += grain * .30; dy += gy * .30;
+  vec3 N = vPart < .5 ? normalize(vec3(-uSide * dx, -dy, 1.)) : normalize(vec3(-uSide, -dy * .8, dx * .8));
+  if (vPart < .5) N = normalize(N + vec3(-uSide * .9 * exp(-a / 1.3), 0., 0.));
+  vec3 base = pow(texture(uBricks, spot(uSide, a, y)).rgb, vec3(2.2));
+  base *= 1. + .22 * grain;
+  float see = max(dot(N, uLamp), 0.), dark = 1.;
+  if (vPart < .5) {
+    // do the bricks beside this point stand in its light?
+    vec2 way = vec2(uLamp.x * uSide, uLamp.y) / uLamp.z;
+    for (int i = 1; i < 9; i++) {
+      float up = float(i) * float(i) * .085;
+      float over = (high(uSide, a + way.x * up, y + way.y * up) - h) * 5. - up;
+      dark = min(dark, 1. - smoothstep(-.05, .5, over));
+    }
+  }
+  float inside = vPart < .5 ? 1. : slot(vP);
+  float ao = vPart < .5 ? mix(.42, 1., smoothstep(.08, .74, h)) * (1. - .35 * exp(-a / 5.)) : open_(vP) * .8;
+  vec3 c = base * (WARM * see * dark * inside * shade(vP) * 2.5 + vec3(.200, .205, .215) * ao * (.75 + .25 * N.y));
+  c += vec3(1., .60, .15) * uLine * smoothstep(2.4, 0., uCut - vP.y) * 1.6;
+  // the clean faces of the joint, picked out in gold as they are named
+  float edge = vPart < .5 ? exp(-a / 1.6) * .9 : smoothstep(17., 11., a) * .55;
+  c += vec3(1., .60, .15) * edge * uScan * smoothstep(0., 60., 330. * uScan * 1.4 - abs(y) * .6);
+  outc = vec4(finish(c, vP), 1.);
+}`;
+
+  // the cut through the wall, seen from above
+  const CAP_V = COMMON + `
+layout(location = 0) in vec3 aAt;
+out vec3 vP;
+void main() { vP = vec3(aAt.x, uCut, aAt.y); gl_Position = uView * vec4(vP, 1.); }`;
+  const CAP_F = COMMON + LAST + `
+in vec3 vP; out vec4 outc;
+void main() {
+  float side = sign(vP.x), ax = abs(vP.x), z = vP.z, a = ax - uJ, s = clamp(ax / uJ, 0., 1.);
+  vec3 c; float w = fwidth(vP.x) + fwidth(vP.z);
+  float see = max(uLamp.y, 0.) * 1.0 + .14;
+  if (a > 0.) {
+    float h = high(side, a, uCut);
+    if (z > (h - .82) * 5. - .5 * exp(-a / 1.2) || z < -DEEP) discard;
+    vec3 b = pow(texture(uBricks, spot(side, a, 37.5 + (mod(z * .6 + 200., 50.) - 25.))).rgb, vec3(2.2));
+    vec3 mean = side < 0. ? vec3(.36, .105, .052) : vec3(.60, .40, .21);
+    if (h < .45) mean = side < 0. ? vec3(.30, .28, .26) : vec3(.60, .59, .56);
+    float g = noise(vP.xz * 1.1) * .5 + noise(vP.xz * 3.7) * .5, grain = noise(vP.xz * 2.4 + 31.), pore = noise(vP.xz * 1.35 + 7.);
+    c = mix(mean, b, .22) * (.60 + .62 * g);
+    c = mix(c, mean * 1.75 + .03, smoothstep(.80, .90, grain) * .6);               // pale grains
+    c *= 1. - .62 * smoothstep(.17, .06, pore) - .10 * step(.93, fract(vP.x * .31 + vP.z * .17));  // pores, saw marks
+    c *= (WARM * see * 1.9 + .16) * mix(.62, 1., smoothstep(0., 1.6, a)) * mix(.80, 1., smoothstep(0., 9., -z));
+  } else {
+    float zc = rodZ(), rb = rodR(), e = length(vec2(vP.x / uJ, (z - zc) / rb));
+    if (e < 1.) {
+      float g = noise(vP.xz * 2.3) * .6 + noise(vP.xz * 6.) * .4;
+      c = vec3(.30, .30, .32) * (.50 + .62 * g) * (WARM * see * 1.75 + .16) * (1. - .55 * smoothstep(.90, 1., e));
+    } else {
+      if (z > front(vP.x / uJ, uCut) || z < back(s)) discard;
+      c = uSeal * (WARM * see * 2.3 + .20);
+      float rim = min(front(vP.x / uJ, uCut) - z, z - back(s));
+      c *= 1.12 - .35 * smoothstep(1.2, 0., rim);
+    }
+  }
+  outc = vec4(finish(c, vP), 1.);
+}`;
+
+  const ROD_V = COMMON + `
+layout(location = 0) in vec3 aAt;       // round, along, -
+out vec3 vP; out vec3 vN; out vec2 vS;
+vec3 at(float ang, float y) {
+  float out_ = max(uRod - y, 0.), k = out_ / 95.;                       // below uRod it still hangs out of the joint
+  float free = smoothstep(0., .55, k);
+  float rx = mix(uJ - .15, 12.5, free), rz = mix(rodR(), 12.5, free);
+  float z = rodZ() + 118. * k * k / (1. + k * .9), x = 7. * free * sin(k * 1.3);
+  float slope = k <= 0. ? 0. : 118. / 95. * (2. * k + .9 * k * k) / pow(1. + k * .9, 2.);
+  vec2 n = normalize(vec2(1., slope));
+  return vec3(x + cos(ang) * rx, y - sin(ang) * rz * n.y, z + sin(ang) * rz * n.x);
+}
+void main() {
+  float ang = aAt.x * 6.283185, y = aAt.y;
+  vP = at(ang, y);
+  vN = normalize(cross(at(ang, y + 1.) - vP, at(ang + .05, y) - vP));
+  vS = vec2(aAt.x, y);
+  gl_Position = uView * vec4(vP, 1.);
+}`;
+  const ROD_F = COMMON + LAST + `
+in vec3 vP; in vec3 vN; in vec2 vS; out vec4 outc;
+void main() {
+  if (vP.y > uCut && vP.z < 3.) discard;
+  float g = noise(vec2(vS.x * 90., vS.y * 1.1)) * .5 + noise(vec2(vS.x * 260., vS.y * 3.)) * .5;
+  vec3 N = normalize(normalize(vN) + (g - .5) * .35);
+  vec3 V = normalize(uEye - vP);
+  vec3 base = vec3(.165, .165, .178) * (.62 + .76 * g);
+  float in_ = smoothstep(4., -2., vP.z);
+  vec3 c = base * (WARM * max(dot(N, uLamp), 0.) * mix(1., slot(vP), in_) * shade(vP) * 2.1 + vec3(.24, .235, .23) * mix(1., open_(vP), in_) * (.7 + .3 * N.y));
+  c += vec3(.12) * pow(1. - max(dot(N, V), 0.), 3.) * mix(1., .3, in_);
+  outc = vec4(finish(c, vP), 1.);
+}`;
+
+  const BEAD_V = COMMON + `
+layout(location = 0) in vec3 aAt;       // across, along, -
+out vec3 vP; out vec3 vN; out float vWet;
+vec3 at(float s, float y) {
+  float yy = max(y, uBead), t = clamp((yy - uBead) / 9., 0., 1.), w = sqrt(max(1. - (1. - t) * (1. - t), 0.));
+  return vec3(s * uJ * mix(.25, 1.015, w), yy, mix(-7., front(s, yy), w));
+}
+void main() {
+  vP = at(aAt.x, aAt.y);
+  vec3 a = at(aAt.x + .03, aAt.y) - at(aAt.x - .03, aAt.y), b = at(aAt.x, aAt.y + .7) - at(aAt.x, aAt.y - .7);
+  vN = cross(a, b);
+  vWet = smoothstep(-3., 5., uTool - vP.y);
+  gl_Position = uView * vec4(vP, 1.);
+}`;
+  const BEAD_F = COMMON + LAST + `
+in vec3 vP; in vec3 vN; in float vWet; out vec4 outc;
+void main() {
+  if (vP.y > uCut) discard;
+  vec3 N = normalize(vN + vec3(0., 0., 1e-5)), V = normalize(uEye - vP);
+  // fine lines left by the tool
+  N = normalize(N + vec3((noise(vec2(vP.x * 5., vP.y * .05)) - .5) * .10, 0., 0.) * (1. - vWet));
+  float F = .045 + .955 * pow(1. - max(dot(N, V), 0.), 5.);
+  float see = max(dot(N, uLamp), 0.), sh = shade(vP) * mix(1., slot(vP), .6);
+  vec3 c = uSeal * (WARM * (see * .85 + .15) * sh * 2.3 + vec3(.21, .205, .20));
+  vec3 R = reflect(-V, N);
+  float gloss = mix(38., 120., vWet), H_ = pow(max(dot(N, normalize(uLamp + V)), 0.), gloss);
+  c += WARM * H_ * mix(.55, 1.5, vWet) * sh + soft(R) * F * mix(.55, 1., vWet) * (.35 + .65 * sh);
+  outc = vec4(finish(c, vP), 1.);
+}`;
+
+  // the gun's nozzle and cartridge, and the smoothing tool: turned shapes standing on their tip
+  const TURN_V = COMMON + `
+layout(location = 0) in vec3 aAt;       // round, along, radius
+layout(location = 1) in vec2 aMat;      // slope, material
+uniform float uFlat;
+out vec3 vP; out vec3 vN; flat out float vMat; out vec2 vL;
+void main() {
+  vec3 z = uAxis, x = normalize(cross(vec3(0., 1., 0.), z)), y = cross(z, x);
+  float ang = aAt.x * 6.283185, c = cos(ang), s = sin(ang);
+  // the tip is cut at an angle, as an applicator cuts it
+  float l = aAt.y + (aAt.y < .5 ? 0. : 0.) + (aMat.y < .5 && aAt.y < 1. ? s * 2.4 : 0.);
+  vP = uTip + z * l + (x * c + y * s * uFlat) * aAt.z;
+  vN = normalize(x * c + y * s / max(uFlat, .15) - z * aMat.x);
+  vMat = aMat.y; vL = vec2(l, aAt.x);
+  gl_Position = uView * vec4(vP, 1.);
+}`;
+  const TURN_F = COMMON + LAST + `
+uniform float uTurn;
+in vec3 vP; in vec3 vN; flat in float vMat; in vec2 vL; out vec4 outc;
+// the letters LML, as distances to straight strokes (8 high, standing across the cartridge)
+float stroke(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)); }
+float letters(vec2 p) {
+  float d = min(stroke(p, vec2(-13., 5.), vec2(-13., -5.)), stroke(p, vec2(-13., -5.), vec2(-7.5, -5.)));
+  d = min(d, min(stroke(p, vec2(-4.4, -5.), vec2(-4.4, 5.)), stroke(p, vec2(4.4, -5.), vec2(4.4, 5.))));
+  d = min(d, min(stroke(p, vec2(-4.4, 5.), vec2(0., -1.5)), stroke(p, vec2(4.4, 5.), vec2(0., -1.5))));
+  return min(d, min(stroke(p, vec2(8., 5.), vec2(8., -5.)), stroke(p, vec2(8., -5.), vec2(13.5, -5.))));
+}
+void main() {
+  vec3 N = normalize(vN), V = normalize(uEye - vP);
+  if (dot(N, V) < 0.) N = -N;
+  vec3 base; float gloss, f0;
+  if (vMat < .5) { base = vec3(.50, .50, .52); gloss = 40.; f0 = .04; base = mix(uSeal * .7, base, smoothstep(2., 26., vL.x)); }
+  else if (vMat < 1.5) {
+    base = vec3(.022, .021, .020); gloss = 50.; f0 = .05;
+    // printed so that it reads upright to the visitor
+    vec2 q = vec2((vL.y - uTurn) * 155.8, vL.x - 132.);
+    float ink = 1. - smoothstep(.95, 1.25, letters(vec2(-q.y, q.x) / 1.5));
+    if (vL.x > 105.) { base = mix(base, vec3(.50, .31, .07), ink); f0 = mix(f0, .45, ink); }
+  }
+  else if (vMat < 2.5) { base = vec3(.50, .31, .07); gloss = 60.; f0 = .45; }
+  else { base = vec3(.045, .044, .043); gloss = 90.; f0 = .56; N = normalize(N + vec3(0., 0., (noise(vP.xy * vec2(2.6, .3)) - .5) * .12)); }
+  if (vMat > 2.5) N = normalize(N + uAxis * (vL.x - 40.) * .011);
+  float F = f0 + (1. - f0) * pow(1. - max(dot(N, V), 0.), 5.);
+  vec3 tint = f0 > .3 ? normalize(base) * 1.4 : vec3(1.);
+  vec3 c = base * (WARM * max(dot(N, uLamp), 0.) * 2.1 + .20 + .12 * N.y);
+  c += soft(reflect(-V, N)) * F * tint + WARM * pow(max(dot(N, normalize(uLamp + V)), 0.), gloss) * (.25 + f0) * 1.4 * tint;
+  outc = vec4(finish(c, vP * vec3(.75, .75, 1.)), 1.);
+}`;
+
+  const sub = (a, b) => a.map((v, k) => v - b[k]);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const unit = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+  const deg = Math.PI / 180;
+
+  const program = (gl, v, f) => {
+    const p = gl.createProgram(), shaders = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([kind, code]) => {
+      const s = gl.createShader(kind); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(p, s); return s;
+    });
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(shaders.map(s => gl.getShaderInfoLog(s)).join('') + gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  };
+  const shape = (gl, points, index, size = 3) => {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, size * 4, 0);
+    if (size > 3) { gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, size - 3, gl.FLOAT, false, size * 4, 12); }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), gl.STATIC_DRAW);
+    return { vao, n: index.length };
+  };
+  // a net of nu by nv points
+  const net = (nu, nv, at, points = [], index = [], size = 3) => {
+    const first = points.length / size;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) points.push(...at(i / nu, j / nv, i, j));
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = first + j * (nu + 1) + i; index.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1); }
+    return [points, index, size];
+  };
+  const picture = (gl, src, unit_, mips) => new Promise((ok, no) => {
+    const i = new Image();
+    i.onload = () => {
+      gl.activeTexture(gl.TEXTURE0 + unit_);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, i);
+      if (mips) gl.generateMipmap(gl.TEXTURE_2D);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const more = mips && gl.getExtension('EXT_texture_filter_anisotropic');
+      if (more) gl.texParameterf(gl.TEXTURE_2D, more.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+      ok();
+    };
+    i.onerror = no; i.src = src;
+  });
+
+  window.lmlJoint = async (canvas, base, options = {}) => {
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!options.keep });
+    if (!gl) throw new Error('no WebGL 2');
+    await Promise.all([picture(gl, base + 'bricks.webp', 0, true), picture(gl, base + 'relief.webp', 1, false)]);
+    const far = t => 150 * (Math.exp(t * Math.log(1 + 512 / 150)) - 1);                 // closer together near the joint
+    const up = t => { const s = t * 2 - 1; return Math.sign(s) * 150 * (Math.exp(Math.abs(s) * Math.log(3)) - 1); };
+    const wall = net(64, 150, (u, v) => [far(u), up(v), 0]);
+    net(18, 150, (u, v) => [102 * u * u, up(v), 1], wall[0], wall[1]);
+    // radius along the length: nozzle, collar, cartridge with its gold bands
+    const turn = (rows, round) => {
+      const points = [], index = [];
+      for (let r = 0; r < rows.length - 1; r++) {
+        const [l0, r0, m] = rows[r], [l1, r1] = rows[r + 1], slope = (r1 - r0) / Math.max(l1 - l0, .001);
+        net(round, 1, (u, v) => [u, v ? l1 : l0, v ? r1 : r0, Math.min(Math.max(slope, -30), 30), m], points, index, 5);
+      }
+      return shape(gl, points, index, 5);
+    };
+    const meshes = {
+      wall: shape(gl, ...wall),
+      cap: shape(gl, [-530, -103, 0, 530, -103, 0, 530, 3, 0, -530, 3, 0], [0, 1, 2, 0, 2, 3]),
+      rod: shape(gl, ...net(30, 130, (u, v) => [u, 300 - 640 * v, 0])),
+      bead: shape(gl, ...net(20, 220, (u, v) => [u * 2 - 1, up(v), 0])),
+      gun: turn([[0, 2.2, 0], [.01, 3.4, 0], [58, 8.6, 0], [58.1, 12.5, 1], [66, 12.5, 1], [70, 15, 1], [72, 24, 1], [74, 24.8, 1], [92, 24.8, 2], [96, 24.8, 1], [102, 24.8, 2], [103.4, 24.8, 1], [230, 24.8, 1], [231, 27.5, 1], [250, 27.5, 1]], 40),
+      tool: turn([[0, 0, 3], [.8, 3.4, 3], [2.6, 6, 3], [6, 8, 3], [10, 9, 3], [96, 8, 3], [97, 8.6, 1], [190, 11, 1]], 32),
+    };
+    const make = (v, f) => program(gl, v, f);
+    const kit = { wall: make(WALL_V, WALL_F), cap: make(CAP_V, CAP_F), rod: make(ROD_V, ROD_F), bead: make(BEAD_V, BEAD_F), turn: make(TURN_V, TURN_F) };
+    gl.enable(gl.DEPTH_TEST);
+
+    const REST = { yaw: -14, pitch: 6, dist: 900, y: 0, sx: 0, sy: 0, fov: 30, j: 10, cut: 320, rod: 330, bead: 330, tool: 330, gunAway: 1, toolAway: 1, lamp: [-.70, .46, .55], pool: 330, scan: 0, line: 0, turn: .25, seal: [.30, .172, .030] };
+    let seen;
+    const draw = state => {
+      const s = { ...REST, ...state }, w = canvas.width, h = canvas.height;
+      const cy = Math.cos(s.yaw * deg), sy = Math.sin(s.yaw * deg), cp = Math.cos(s.pitch * deg), sp = Math.sin(s.pitch * deg);
+      const look = [0, s.y, -6], eye = [look[0] + s.dist * sy * cp, look[1] + s.dist * sp, look[2] + s.dist * cy * cp];
+      const f = unit(sub(look, eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f);
+      const ty = Math.tan(s.fov * deg / 2), tx = ty * w / h, near = 20, far_ = 3000, A = -(far_ + near) / (far_ - near), B = -2 * far_ * near / (far_ - near);
+      const e = [-dot(r, eye), -dot(u, eye), dot(f, eye)], m = new Float32Array(16);
+      for (let k = 0; k < 4; k++) {
+        const a = k < 3 ? r[k] : e[0], b = k < 3 ? u[k] : e[1], c = k < 3 ? -f[k] : e[2];
+        m[k * 4] = a / tx + c * s.sx; m[k * 4 + 1] = b / ty + c * s.sy; m[k * 4 + 2] = A * c + (k === 3 ? B : 0); m[k * 4 + 3] = -c;
+      }
+      seen = m;
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(20 / 255, 20 / 255, 20 / 255, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const lamp = unit(s.lamp), gun = s.gunAway < 1, tool = !gun && s.toolAway < 1;
+      const axis = unit(gun ? [.30, -.52, .80] : [.10, -.62, .78]), away = gun ? s.gunAway : s.toolAway, out = away * away * 460;
+      const tip = [axis[0] * out, (gun ? s.bead + 1 : s.tool) + axis[1] * out, (gun ? 1.5 : -.6) + axis[2] * out];
+      const use = (k, side) => {
+        const { p, u: at } = kit[k];
+        gl.useProgram(p);
+        gl.uniformMatrix4fv(at.uView, false, m); gl.uniform3fv(at.uEye, eye); gl.uniform3fv(at.uLamp, lamp);
+        gl.uniform3fv(at.uTip, tip); gl.uniform3fv(at.uAxis, axis); gl.uniform3fv(at.uSeal, s.seal);
+        gl.uniform1f(at.uJ, s.j); gl.uniform1f(at.uCut, s.cut); gl.uniform1f(at.uRod, s.rod); gl.uniform1f(at.uBead, s.bead); gl.uniform1f(at.uTool, s.tool);
+        gl.uniform1f(at.uGun, gun || tool ? 1 - away : 0); gl.uniform1f(at.uThin, tool ? 1 : 0); gl.uniform1f(at.uPool, s.pool); gl.uniform1f(at.uScan, s.scan); gl.uniform1f(at.uLine, s.line);
+        gl.uniform1i(at.uBricks, 0); gl.uniform1i(at.uRelief, 1);
+        return at;
+      };
+      const put = q => { gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_SHORT, 0); };
+      let at = use('wall');
+      gl.uniform1f(at.uSide, -1); put(meshes.wall);
+      gl.uniform1f(at.uSide, 1); put(meshes.wall);
+      if (s.rod < 320) { use('rod'); put(meshes.rod); }
+      if (s.bead < 299) { use('bead'); put(meshes.bead); }
+      if (s.cut < 299) { use('cap'); put(meshes.cap); }
+      if (gun || tool) { at = use('turn'); gl.uniform1f(at.uFlat, gun ? 1 : .14); gl.uniform1f(at.uTurn, s.turn); put(gun ? meshes.gun : meshes.tool); }
+    };
+    // where a point of the model is on the screen, -1 to 1
+    const at = (x, y, z) => { const w = seen[3] * x + seen[7] * y + seen[11] * z + seen[15]; return [0, 1].map(k => (seen[k] * x + seen[k + 4] * y + seen[k + 8] * z + seen[k + 12]) / w); };
+    return { gl, draw, at, REST };
+  };
 })();

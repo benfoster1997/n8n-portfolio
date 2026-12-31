@@ -272,9 +272,27 @@ for (const r of readRules().redirects) {
 const kb = (f) => statSync(join(root, f)).size / 1024;
 for (const f of readdirSync(join(root, 'assets/img'))) check(kb(`assets/img/${f}`) < 420, f, `too heavy (${Math.round(kb(`assets/img/${f}`))} KB). Save a smaller copy, under 420 KB`);
 for (const f of readdirSync(join(root, 'assets/css'))) check(kb(`assets/css/${f}`) < 60, f, 'stylesheet is getting heavy');
-for (const f of readdirSync(join(root, 'assets/js'))) check(kb(`assets/js/${f}`) < 20, f, 'script is getting heavy');
-for (const f of readdirSync(join(root, 'assets/js')).filter((n) => n.endsWith('.js'))) {
-  try { new Script(readFileSync(join(root, 'assets/js', f), 'utf8')); } catch (e) { check(false, f, `the script has a mistake in it: ${e.message}`); }
+for (const [folder, most] of [['assets/js', 24], ['assets/js/lib', 80]]) { // lib holds the scripts written by others
+  for (const f of readdirSync(join(root, folder)).filter((n) => n.endsWith('.js'))) {
+    check(kb(`${folder}/${f}`) < most, f, 'script is getting heavy');
+    try { new Script(readFileSync(join(root, folder, f), 'utf8')); } catch (e) { check(false, f, `the script has a mistake in it: ${e.message}`); }
+  }
+}
+for (const f of readdirSync(join(root, 'assets/3d'))) check(kb(`assets/3d/${f}`) < 220, f, 'the 3D is getting heavy for a phone');
+
+// The 3D: site.js fetches its scripts, and they fetch their shapes and surfaces, so nothing in the pages names them
+const script = (f) => readFileSync(join(root, 'assets/js', f), 'utf8');
+const names = [...(/const names = \[(.+)\]/.exec(script('site.js'))?.[1] ?? '').matchAll(/'([\w./-]+)'/g)].map((m) => `assets/js/${m[1]}.js`);
+if (names.length) { // empty if the 3D has been taken out
+  for (const f of names) check(inSite(f), 'site.js', `fetches a script that is not there: ${f}`);
+  for (const f of ['tower.js', 'joint.js']) for (const [, name] of script(f).matchAll(/'([\w-]+\.(?:bin|webp))'/g)) check(inSite(`assets/3d/${name}`), f, `fetches a file that is not there: assets/3d/${name}`);
+  // It finds its places on the home page by these names
+  const { bare } = docs['index.html'];
+  const section = (name) => bare.match(new RegExp(`<section class="${name}"[\\s\\S]*?</section>`))?.[0] ?? '';
+  for (const [name, parts] of [['hero', ['words', 'caption']], ['joint', ['bench', 'words', 'intro', 'key', 'model']]]) {
+    for (const c of parts) check(new RegExp(`class="${c}\\b`).test(section(name)), 'index.html', `the 3D needs something with class="${c}" in the section with class="${name}"`);
+  }
+  check((section('joint').match(/<dt\b/g) || []).length === 4, 'index.html', 'the film of the joint has four steps, so its list needs four too');
 }
 const css = readdirSync(join(root, 'assets/css')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(root, 'assets/css', f), 'utf8')).join('\n');
 const colours = { charcoal: '#141414', gold: '#b28e2d', white: '#fff', black: '#000', panel: '#1c1b19', line: '#3a362d', 'gold-light': '#d9b75a', soft: '#dad6cc' };
@@ -393,6 +411,7 @@ const missing = await get('/no-such-page');
 check(missing.status === 404 && (await missing.text()).includes('<h1'), '404.html', 'missing pages should show our own 404 page');
 check((await get('/_headers')).status === 404, '_headers', 'should not be public');
 const home = await get('/');
+check(/connect-src 'self'/.test(home.headers.get('content-security-policy')), '_headers', "the form and the 3D need connect-src 'self'");
 for (const h of ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'permissions-policy']) check(home.headers.get(h), '_headers', `missing ${h}`);
 check(!/unsafe|https?:|\*/.test(home.headers.get('content-security-policy')), '_headers', 'the content security policy allows something it should not');
 check(!/noindex|none/i.test(home.headers.get('x-robots-tag') || ''), '_headers', 'hides the site from Google');

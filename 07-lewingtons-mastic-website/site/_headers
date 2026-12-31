@@ -10,6 +10,10 @@
 /assets/img/*
   Cache-Control: public, max-age=86400
 
+# The same for the shapes and surfaces of the 3D models.
+/assets/3d/*
+  Cache-Control: public, max-age=86400
+
 # The fonts never change.
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
