@@ -467,7 +467,7 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
 }
 @media (max-width:940px) and (min-height:480px){
   /* The joint at the top, and the words for each step in turn below it */
-  .film .bench::before{background:linear-gradient(0deg,var(--charcoal) 30%,rgb(20 20 20/.86) 40%,rgb(20 20 20/0) 58%)}
+  .film .bench::before{background:linear-gradient(0deg,var(--charcoal) 230px,rgb(20 20 20/.88) 320px,rgb(20 20 20/0) 440px)}
   .film .words{left:var(--gut);right:var(--gut);top:auto;bottom:44px;display:grid;width:auto;padding-left:24px}
   .film .words::before,.film .words::after{top:4px;bottom:4px}
   .film .intro,.film .key{grid-area:1/1;align-self:end;margin:0}
