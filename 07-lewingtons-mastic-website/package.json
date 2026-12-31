@@ -8,5 +8,5 @@
     "test": "node tools/check.mjs",
     "score": "node tools/score.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": { "node": ">=20.10" }
 }

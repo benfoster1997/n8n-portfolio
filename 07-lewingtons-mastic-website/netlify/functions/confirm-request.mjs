@@ -12,28 +12,35 @@ const live = 'https://www.lewingtonsmastic.com';
 
 /** The words. Nothing the visitor typed is ever repeated here, or strangers could use the form to send messages. */
 function words(site) {
-  const subject = 'We’ve received your request for a quotation';
-  const preview = 'We’ll reply to this address. Drawings or a specification to send? Just reply to this email.';
+  // Change only the words between the quote marks. ${business.phone} is filled in from business.json.
+  // The marks are double, so that an apostrophe typed on a keyboard does no harm
+  const subject = "We’ve received your request for a quotation";
+  const preview = "We’ll reply to this address. Drawings or a specification to send? Just reply to this email.";
+  const thanks = "Thank you. We’ve received your request.";
+  const reply = `We’ll reply to you at this email address. If it can’t wait, call ${business.phone}.`;
+  const ask = "These help us price the work. If you haven’t sent them yet, just reply to this email with what you have, and we’ll ask if anything is missing:";
   const send = [
-    'Drawings that show the joints',
-    'The specification, with any named sealants and colours',
-    'A bill of quantities, a joint schedule, or approximate lengths and widths',
-    'Programme dates and phasing',
-    'Access and working hours',
-    'The asbestos survey, for older buildings',
+    "Drawings that show the joints",
+    "The specification, with any named sealants and colours",
+    "A bill of quantities, a joint schedule, or approximate lengths and widths",
+    "Programme dates and phasing",
+    "Access and working hours",
+    "The asbestos survey, for older buildings",
   ];
-  const why = 'This is an automatic email. It was sent because this address was typed into the form on our website. If that wasn’t you, please ignore it.';
+  const trade = "Specialist mastic and sealant contractors";
+  const why = "This is an automatic email. It was sent because this address was typed into the form on our website. If that wasn’t you, please ignore it.";
 
-  const text = `Thank you. We’ve received your request.
+  // The same words twice: first plain, then styled. Change them above, not here
+  const text = `${thanks}
 
-We’ll reply to you at this email address. If it can’t wait, call ${business.phone}.
+${reply}
 
-These help us price the work. If you haven’t sent them yet, just reply to this email with what you have, and we’ll ask if anything is missing:
+${ask}
 
 ${send.map((x) => `- ${x}`).join('\n')}
 
 ${name}
-Specialist mastic and sealant contractors
+${trade}
 ${business.phone}
 ${business.email}
 
@@ -70,13 +77,13 @@ ${business.legalLine}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;font-family:Arial,Helvetica,sans-serif">
 <tr><td bgcolor="#141414" style="background:#141414;border-bottom:5px solid #b28e2d;padding:22px 28px;color:#ffffff;font-size:21px;line-height:1.3;font-weight:bold">${name}</td></tr>
 <tr><td class="c" bgcolor="#ffffff" style="background:#ffffff;color:#1c1b19;padding:30px 28px 22px">
-<h1 style="margin:0 0 16px;font-size:24px;line-height:1.3">Thank you. We’ve received your request.</h1>
-<p style="${p}">We’ll reply to you at this email address. If it can’t wait, call ${tel}.</p>
-<p style="${p}">These help us price the work. If you haven’t sent them yet, just reply to this email with what you have, and we’ll ask if anything is missing:</p>
-<ul style="margin:0 0 22px;padding:0 0 0 22px;font-size:16px;line-height:1.5">
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.3">${safe(thanks)}</h1>
+<p style="${p}">${safe(reply).replace(business.phone, tel)}</p>
+<p style="${p}">${safe(ask)}</p>
+<ul style="margin:0 0 22px 25px;padding:0;font-size:16px;line-height:1.5">
 ${send.map((x) => `<li style="margin:0 0 7px">${safe(x)}</li>`).join('\n')}
 </ul>
-<p style="${p}"><strong>${name}</strong><br>Specialist mastic and sealant contractors<br>${tel}<br>${link(`mailto:${business.email}`, business.email)}</p>
+<p style="${p}"><strong>${name}</strong><br>${safe(trade)}<br>${tel}<br>${link(`mailto:${business.email}`, business.email)}</p>
 </td></tr>
 <tr><td class="f" style="padding:18px 28px;color:#57534a;font-size:13px;line-height:1.55">${safe(why)}<br>${link(`${site}/privacy`, 'Privacy notice')}<br><br>${safe(business.legalLine)}</td></tr>
 </table>
@@ -106,8 +113,9 @@ async function confirm(data) {
     headers: {
       Authorization: `Bearer ${key}`,
       'Content-Type': 'application/json',
-      // Resend sends only one email a day for the same code, so nobody can fill a stranger's inbox
-      'Idempotency-Key': `request-received-${createHash('sha256').update(`${from} ${to.toLowerCase()}`).digest('hex')}`,
+      // Resend sends only one email a day for the same code, so the form is little use for filling a stranger's inbox.
+      // What follows a + is left out, because name+1@ and name+2@ reach the same person
+      'Idempotency-Key': `request-received-${createHash('sha256').update(`${from} ${to.toLowerCase().replace(/\+.*@/, '@')}`).digest('hex')}`,
     },
     body: JSON.stringify({
       from: `${name} <${from}>`,

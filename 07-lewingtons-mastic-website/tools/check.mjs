@@ -3,9 +3,11 @@
 // Covers what Lighthouse's SEO score looks at, plus things it doesn't notice: dead links, a phone
 // number, address, header or footer that differs between pages, a form Netlify wouldn't recognise,
 // a mistake in the script, or a page asking another company's server for something.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { format } from 'node:util';
 import { Script } from 'node:vm';
 import { readRules, start } from './serve.mjs';
 
@@ -25,6 +27,7 @@ const hidden = ['404.html', 'thanks.html']; // deliberately kept out of Google
 const problems = [];
 let passed = 0;
 const check = (ok, page, message) => { if (ok) passed += 1; else problems.push(`${page}: ${message}`); };
+check(dial(String(business.phone)) === `tel:${business.phoneInternational}` && business.phoneNumbersAllowed.includes(business.phone), 'business.json', `has the phone number in three places, and they do not match: "phone" is ${business.phone}, "phoneInternational" is ${business.phoneInternational}, "phoneNumbersAllowed" has ${business.phoneNumbersAllowed.join(' and ')}`);
 
 const entities = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', copy: '©', middot: '·' };
 const decode = (s) => s
@@ -280,64 +283,103 @@ check(css.split('{').length === css.split('}').length, 'site.css', 'a { or } is 
 for (const m of css.matchAll(/url\(["']?([^"')]+)/g)) check(m[1].startsWith('/') && existsSync(join(root, m[1])), 'css', `file not found or from elsewhere: ${m[1]}`);
 
 // The automatic email to customers, tried out with a stand-in for Resend, the company that sends it
-const receiptFile = new URL('../netlify/functions/confirm-request.mjs', import.meta.url);
+const programs = new URL('../netlify/functions/', import.meta.url);
+const receiptFile = new URL('confirm-request.mjs', programs);
 const hasReceipt = existsSync(receiptFile);
 check(docs['privacy.html'].bare.includes('Resend') === hasReceipt, 'privacy.html', hasReceipt ? 'does not name Resend, which sends the automatic email to customers' : 'names Resend, but there is no automatic email any more');
+const spare = existsSync(programs) ? readdirSync(programs).filter((f) => /\.[cm]?[jt]s$/.test(f) && f !== 'confirm-request.mjs') : [];
+check(!spare.length, 'netlify/functions', `Netlify runs every program in this folder, so a spare copy writes to customers too. Keep it somewhere else: ${spare.join(', ')}`);
+let receipt;
 if (hasReceipt) {
-  const { default: receipt } = await import(receiptFile);
+  try { receipt = (await import(receiptFile)).default ?? {}; } catch (e) {
+    // Before 20.10, Node.js cannot read the line in the program that loads business.json
+    const tooOld = /^(1?\d|20\.\d)\./.test(process.versions.node);
+    // The error does not always say which line it is on. Node.js does, when asked to check the file
+    const line = /confirm-request\.mjs:(\d+)/.exec(e.stack + spawnSync(process.execPath, ['--check', fileURLToPath(receiptFile)], { encoding: 'utf8' }).stderr)?.[1];
+    check(false, 'confirm-request.mjs', tooOld ? `needs Node.js 20.10 or newer. This computer has ${process.versions.node}` : `has a typing slip${line ? ` on or just above line ${line}` : ''}, such as a missing comma or quote mark: ${e.message}`);
+  }
+}
+if (receipt) {
+  const page = 'automatic email';
+  const everyLine = []; // all that the program writes in the log while it is tried out
   /** Hands the form's answers to the function. Gives back what it asked Resend to send, and what it wrote in the log. */
   const submit = async (data, { key = 're_example', url = live, answer = () => Response.json({ id: 'example' }) } = {}) => {
     const { fetch } = globalThis;
     const env = { ...process.env };
-    const { log, error } = console;
+    const real = { ...console };
     const sent = []; const logged = [];
     Object.assign(process.env, { URL: url, RESEND_API_KEY: key });
-    console.log = console.error = (...x) => logged.push(x.join(' '));
+    for (const way of ['log', 'info', 'warn', 'error', 'debug', 'dir', 'table', 'trace']) console[way] = (...x) => { logged.push(format(...x)); };
     globalThis.fetch = async (to, init) => { sent.push({ to, ...init, mail: JSON.parse(init.body) }); return answer(); };
-    try { await receipt.formSubmitted({ data }); } catch { logged.push('IT BROKE'); }
-    Object.assign(console, { log, error }); globalThis.fetch = fetch;
+    try { await receipt.formSubmitted({ data }); } catch (e) { logged.push(`IT BROKE: ${e}`); }
+    Object.assign(console, real); globalThis.fetch = fetch;
     for (const k of ['URL', 'RESEND_API_KEY']) if (k in env) process.env[k] = env[k]; else delete process.env[k];
+    everyLine.push(...logged);
     return { sent, first: sent[0], logged: logged.join('\n') };
   };
-  const page = 'automatic email';
-  const typed = { email: 'Name@Example.com', name: 'Typed-name', company: 'Typed-company', phone: 'Typed-phone', 'return-date': 'Typed-date', project: 'Typed-project', message: 'Typed-message' };
+  // Every box in the form, filled in with something that is easy to find again
+  const boxes = pages.flatMap((p) => docs[p].all('form')).flatMap((f) => [...f.inner.matchAll(/\bname="([^"]+)"/g)]).map((m) => m[1]);
+  const typed = { ...Object.fromEntries(boxes.map((box) => [box, `zzz-${box}`])), email: 'Name@Example.com' };
   const { sent, first, logged } = await submit(typed);
-  check(sent.length === 1 && first.to === 'https://api.resend.com/emails' && first.method === 'POST' && first.headers.Authorization === 'Bearer re_example', page, 'does not ask Resend to send one email');
-  const mail = first?.mail ?? { text: '', html: '' };
-  check(mail.to?.join() === 'Name@Example.com' && !mail.cc && !mail.bcc, page, 'should go to the customer and nobody else');
-  check(mail.from === `Lewingtons Mastic <${business.email}>` && mail.reply_to === business.email, page, 'should come from the company, and replies should go to it');
-  check(mail.headers?.['Auto-Submitted'] === 'auto-replied', page, 'should say that it is automatic, so that out-of-office replies ignore it');
-  check(!/typed-|name@example/i.test(mail.subject + mail.text + mail.html), page, 'repeats something the visitor typed. Strangers could use that to send their own words');
-  const shown = tidy(mail.html.replace(/<(style|title)[\s\S]*?<\/\1>/g, ' '));
-  for (const [kind, words] of [['plain version', tidy(mail.text)], ['styled version', shown]]) {
-    for (const fact of [business.phone, business.email, business.legalLine]) check(words.includes(fact), page, `the ${kind} does not have: ${fact}`);
-    for (const m of words.match(/\b0\d{3,4}[ ]?\d{3}[ ]?\d{3,4}\b/g) || []) check(m === business.phone, page, `the ${kind} has a phone number that is not in business.json: ${m}`);
-    for (const m of words.match(/[\w.+-]+@[\w-]+\.[\w.]+\w/g) || []) check(m === business.email, page, `the ${kind} has an email address that is not in business.json: ${m}`);
-  }
-  const wrongTag = slip(mail.html);
-  check(!wrongTag, page, wrongTag);
-  for (const { attrs: { href } } of parse(mail.html).all('a')) check([`mailto:${business.email}`, `tel:${business.phoneInternational}`, `${live}/privacy`].includes(href), page, `an unexpected link: ${href}`);
-  check(!/<img|<link|url\(|@import/i.test(mail.html), page, 'loads something from the internet. Many email apps block that, and it can be used for tracking');
-  // The list of what to send is also on the home page
-  const asked = [...mail.text.matchAll(/^- (.+)$/gm)].map((m) => m[1]);
-  check(asked.length > 3, page, 'the list of what to send is missing');
-  const contact = tidy(docs['index.html'].bare);
-  for (const item of asked) check(contact.includes(item) && shown.includes(item), page, `the list of what to send differs from the one on the home page: ${item}`);
+  check(sent.length === 1 && first.to === 'https://api.resend.com/emails' && first.method === 'POST' && first.headers?.Authorization === 'Bearer re_example', page, `does not ask Resend to send one email. It logged: ${logged}`);
+  if (first) {
+    const mail = { from: '', subject: '', text: '', html: '', ...first.mail };
+    check([mail.to].flat().join() === 'Name@Example.com' && !mail.cc && !mail.bcc, page, 'should go to the customer and nobody else');
+    check(mail.from.startsWith('Lewingtons Mastic') && mail.from.endsWith(` <${business.email}>`), page, `should come from Lewingtons Mastic <${business.email}>, not from ${mail.from}`);
+    check([mail.reply_to].flat().join() === business.email, page, `replies should go to ${business.email}, not to ${mail.reply_to}`);
+    check(mail.headers?.['Auto-Submitted'] === 'auto-replied', page, 'should say that it is automatic, so that out-of-office replies ignore it');
+    const again = /zzz-([\w-]+)|name@example/i.exec(JSON.stringify({ ...first, body: '', mail: { ...mail, to: '' } }));
+    check(!again, page, `repeats what the visitor typed in the "${again?.[1] ?? 'email'}" box. Strangers could use that to send their own words`);
+    check(mail.subject.trim(), page, 'has no subject line, and Resend refuses an email without one');
+    const shown = tidy(mail.html.replace(/<(style|title)[\s\S]*?<\/\1>/g, ' '));
+    const parts = { 'subject line': tidy(mail.subject), 'plain version': tidy(mail.text), 'styled version': shown };
+    for (const kind of ['plain version', 'styled version']) for (const fact of [business.phone, business.email, business.legalLine]) check(parts[kind].includes(fact), page, `the ${kind} does not have: ${fact}`);
+    for (const [kind, words] of Object.entries(parts)) {
+      const odd = words.match(/.{0,30}(?:undefined|\[object|[{}$`\uFFFD]).{0,20}/)?.[0];
+      check(!odd, page, `the ${kind} shows a piece of the program or a broken letter: ${odd}`);
+      for (const m of words.match(/\b0\d{3,4}[ ]?\d{3}[ ]?\d{3,4}\b/g) || []) check([business.phone, ...business.phoneNumbersAllowed].includes(m), page, `the ${kind} has a phone number that is not in business.json: ${m}`);
+      for (const m of words.match(/[\w.+-]+@[\w-]+\.[\w.]+\w/g) || []) check(m === business.email, page, `the ${kind} has an email address that is not in business.json: ${m}`);
+    }
+    // Most people see the styled version, so it has to say all that the plain one says. Web addresses are links there
+    const alike = (words) => tidy(words).replaceAll('’', "'");
+    const solid = (words) => alike(words).replaceAll(' ', '');
+    for (const line of mail.text.split('\n').filter((l) => l.trim())) check(solid(shown).includes(solid(line.replace(/^- |:? ?https:\S+/g, ''))), page, `the styled version, which most people see, does not say: ${line}`);
+    // The email's lines are not the program's lines, so show what is on them instead of a number
+    const wrongTag = slip(mail.html).replace(/line (\d+)/g, (_, n) => `"${mail.html.split('\n')[n - 1].slice(0, 90)}"`);
+    check(!wrongTag, page, wrongTag);
+    for (const { attrs: { href = '' } } of parse(mail.html).all('a')) {
+      const [path, id] = href.slice(live.length).split('#');
+      const target = href.startsWith(live) && docs[fileOf(path || '/')];
+      check(target ? !id || target.ids.includes(id) : href === `mailto:${business.email}` || allowedTel.has(href), page, `a link that is not to a page or section of this website, our email address or a phone number in business.json: ${href}`);
+    }
+    check(!/<img|<link|url\(|@import/i.test(mail.html), page, 'loads something from the internet. Many email apps block that, and it can be used for tracking');
+    // The list of what to send is on two pages as well. The Services page may do without it
+    const asked = [...mail.text.matchAll(/^- (.+)$/gm)].map((m) => alike(m[1]));
+    for (const p of ['index.html', 'services.html']) {
+      const list = [...(docs[p].bare.match(/class="send\b[\s\S]*?<\/ul>/)?.[0] ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => alike(m[1]));
+      const onPage = list.filter((x) => !asked.includes(x)); const inEmail = asked.filter((x) => !list.includes(x));
+      check((p === 'services.html' && !list.length) || (!onPage.length && !inEmail.length), p, `its list of what to send differs from the one in the automatic email. Only on the page: ${onPage.join(' / ') || 'nothing'}. Only in the email: ${inEmail.join(' / ') || 'nothing'}`);
+    }
 
-  const code = async (email) => (await submit({ email })).first?.headers['Idempotency-Key'];
-  check(await code('name@example.com') === first?.headers['Idempotency-Key'] && await code('other@example.com') !== first?.headers['Idempotency-Key'], page, 'should reach each address only once a day');
-  check((await submit(typed, { url: 'https://example.netlify.app' })).first?.mail.from.endsWith('<onboarding@resend.dev>'), page, 'a test copy should use the test sender');
-  check(!(await submit(typed, { key: '' })).sent.length, page, 'should send nothing until it is switched on');
-  for (const email of [undefined, '', 'name', 'name@example', 'a@example.com, b@example.com', 'a@example.com;b@example.com', 'a@example.com\nBcc: b@example.com', 'A <a@example.com>', `${'a'.repeat(250)}@example.com`]) {
-    check(!(await submit({ email })).sent.length, page, `should not send to: ${JSON.stringify(email)?.slice(0, 40)}`);
+    const today = first.headers?.['Idempotency-Key'];
+    const code = async (email) => (await submit({ email })).first?.headers?.['Idempotency-Key'];
+    check(today && await code('name@example.com') === today && await code('name+1@example.com') === today && await code('other@example.com') !== today, page, 'should reach each person only once a day, and name+1@example.com is the same person as name@example.com');
+    check((await submit(typed, { url: 'https://example.netlify.app' })).first?.mail.from?.endsWith('<onboarding@resend.dev>'), page, 'a test copy should use the test sender');
+    check(!(await submit(typed, { key: '' })).sent.length, page, 'should send nothing until it is switched on');
+    for (const email of [undefined, '', 'name', 'name@example', 'a@example.com, b@example.com', 'a@example.com;b@example.com', 'a@example.com\nBcc: b@example.com', 'A <a@example.com>', `${'a'.repeat(250)}@example.com`]) {
+      check(!(await submit({ email })).sent.length, page, `should not send to: ${JSON.stringify(email)?.slice(0, 40)}`);
+    }
+    const trouble = { 'nothing at all': () => { throw new Error('name@example.com'); }, 403: () => Response.json({ name: 'validation_error', message: 'only to name@example.com' }, { status: 403 }), 409: () => Response.json({ name: 'invalid_idempotent_request' }, { status: 409 }), 502: () => new Response('<h1>name@example.com</h1>', { status: 502 }) };
+    for (const [what, answer] of Object.entries(trouble)) {
+      const { logged: said } = await submit(typed, { answer });
+      check(/not sent/.test(said), page, `should say in the log that it was not sent when Resend answers ${what}. It logged: ${said}`);
+    }
   }
-  // Whatever Resend does, the request itself is safe, and the log never says who sent it
-  const trouble = { 'name@example.com is not allowed': () => { throw new Error('name@example.com'); }, 403: () => Response.json({ name: 'validation_error', message: 'only to name@example.com' }, { status: 403 }), 409: () => Response.json({ name: 'invalid_idempotent_request' }, { status: 409 }), 502: () => new Response('<h1>name@example.com</h1>', { status: 502 }) };
-  for (const [what, answer] of Object.entries(trouble)) {
-    const { logged: said } = await submit(typed, { answer });
-    check(/not sent/.test(said) && !/IT BROKE/.test(said) && !/example\.com/i.test(said), page, `should cope when Resend answers ${what}, and keep the address out of the log. It logged: ${said}`);
-  }
-  check(!/example\.com|typed-/i.test(logged), page, `writes the customer's details in the log: ${logged}`);
+  // Whatever happens, the request itself is safe, and the log never says who sent it
+  const broke = everyLine.find((line) => line.startsWith('IT BROKE'));
+  check(!broke, page, `stops instead of saying in the log what went wrong. ${broke}`);
+  const leak = /.{0,60}(?:@example|example\.co|zzz-|re_example).{0,60}/i.exec(everyLine.join('\n'))?.[0];
+  check(!leak, page, `writes a customer's details or the key from Resend in the log: ${leak}`);
 }
 
 // Ask the pages for real, the way a browser would

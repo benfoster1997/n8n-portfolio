@@ -62,7 +62,8 @@ Netlify's help pages do not yet say where it is on the new screens.
    branch, so this folder has to be merged into it first.
    (Or skip GitHub and drag the `site` folder into Netlify's area for dropping files, not into the box
    where you type to its AI. You then repeat that each time you publish changes, and you cannot have the
-   automatic email in step 5, because the program that sends it is outside that folder.)
+   automatic email in step 5, because the program that sends it is outside that folder. So delete that
+   program first and take Resend out of the privacy notice, as step 5 says.)
 2. Open **Forms** and select **Enable form detection**.
 3. Open **Deploys** and select **Trigger deploy**, or drag the folder in again if you skipped GitHub.
    The form does not work until the site has been published again. It has worked when **Forms** lists
@@ -156,34 +157,56 @@ not want this email, delete `netlify/functions/confirm-request.mjs` and take Res
 1. At [resend.com](https://resend.com), open a free account with `info@lewingtonsmastic.com`. It should be
    the owner's own account, because it handles his customers' addresses.
 2. Open **Domains**, select **Add Domain**, type `lewingtonsmastic.com` and choose the region **Ireland**.
-   Resend then lists a few records to add.
-3. In Wix, open **Domains**, select the **...** beside the domain, then **Manage DNS Records**. Add each
-   record exactly as Resend shows it, as a **new** one. For **Host Name**, type only the part before
-   `.lewingtonsmastic.com`, such as `send` or `resend._domainkey`. If there is an MX record in the list,
-   scroll down to **Other MX records** and select **Add Record** there. **Do not touch "Edit MX Records" or
-   the records already there. They run the owner's email.**
-4. Back in Resend, wait until the domain says **Verified**. It often takes 15 minutes and can take three days.
+   Resend then lists a few records to add. Leave **Enable Receiving** switched off, because the owner's
+   email arrives at Google, not at Resend.
+3. If you have not made the safety copy of the records yet, do step 3, point 2 first. Then, in Wix, open
+   **Domains**, select the **...** beside the domain, then **Manage DNS Records**. Add every record on
+   Resend's list as a **new** one. Copy each value with the small copy icon beside it, because the screen
+   cuts long ones short. For **Host Name**, type only the part before `.lewingtonsmastic.com`, such as
+   `send` or `resend._domainkey`. If there is an MX record in the list, scroll down to **Other MX records**
+   and select **Add Record** there. If there is a record with the name `@`, leave it out: it would send some
+   of the owner's email to Resend. **Do not touch "Edit MX Records" or the records already there. They run
+   the owner's email.**
+4. When every record is in Wix, go back to that page in Resend and select **I've added the records** (on
+   some screens **Verify DNS Records**). Resend does not start checking before that. Then wait until the
+   domain says **Verified**. It often takes 15 minutes and can take three days. If it fails, compare each
+   record with the one in Wix, correct it and select **Restart verification**.
 5. In Resend, open **API keys** and select **Create API Key**. Choose **Sending access** and the domain, and
    copy the key. It is shown only once. Treat it like a password: never put it in these files, in an email
    or in a chat.
-6. In Netlify, open **Project configuration > Environment variables** and add a variable. Its name is
-   `RESEND_API_KEY` and its value is the key. Tick **Contains secret values**.
+6. In Netlify, open **Project configuration > Environment variables**, select **Add a variable** and then
+   **Add a single variable**. In the box **Key**, type `RESEND_API_KEY`. Netlify calls the name "Key", so do
+   not paste the key from Resend there. Tick **Contains secret values**, paste the key from Resend into the
+   box **Production** and select **Create variable**.
 7. In **Deploys**, select **Trigger deploy**. The key does nothing until the site has been published again.
+   If the list then says **Canceled** or **Skipped**, make any small change to `index.html` and publish that,
+   as in step 1.
 8. Send a request with an email address that is not the owner's. The email should come within a minute or
    two, from `info@lewingtonsmastic.com`. Check that it is not among the junk mail, and that pressing Reply
    writes to the owner. Each address gets only one a day, so use another address for a second test.
 
-If no email comes, open **Functions** in Netlify and select `confirm-request`. Its log says why:
+If no email comes, look the same day: open **Functions** in Netlify, select `confirm-request` and change
+**Real-time** above the log to **Last day**. The log says why:
 
 | The log says | What to do |
 |---|---|
-| Nothing at all | The request is in the Spam list, as in step 2. Those get no automatic email |
-| Not switched on | Check the name of the variable in point 6, then do point 7 again |
-| Resend answered 401 | The key is wrong or was deleted. Make a new one |
-| Resend answered 403 | The domain is not verified yet, or the key is for a different one. On a test copy, at an address ending in `.netlify.app`, it can only write to the email address the Resend account was opened with |
+| Nothing at all | Look for the request in the Spam list, as in step 2. Requests in that list get no automatic email |
+| Not switched on | Check the boxes **Key** and **Production** in point 6. Then do point 7 again and see that the new deploy was published |
+| The form did not hold one plain email address | The address in the request is mistyped, or there is more than one. The website is working |
+| Handed to Resend | The website did its part. If this address has already had one today, no second one is sent. Otherwise look among the junk mail, then open **Emails** in Resend, which shows what happened to it |
+| Not sent again | This address has had one today. Use another one |
+| Resend answered 400 or 401 | The key is wrong or was deleted, or something was pasted with it, such as quote marks or a space. Make a new one and do points 6 and 7 again |
+| Resend answered 403 | The domain is not verified yet, or the key is for a different one. On a test copy, at an address ending in `.netlify.app`, it can only write to the email address the Resend account was opened with, and only with a key made for **All domains** |
+| Resend answered 422 | Resend will not write to that address. Use a real one, not one like `test@example.com` |
 | Resend answered 429 | The day's or the month's free emails are used up |
+| Any other number, `TypeError` or `TimeoutError` | Usually a passing fault. Try again later with another address. If it goes on, make a new key and do points 6 and 7 again |
 
-The request itself is safe in all these cases, and the owner still gets his own email about it.
+The request itself is safe in all these cases. The owner still gets his own email about it, unless it is in
+the Spam list.
+
+If someone says that they did not ask for this email, or want no more of them, open
+[resend.com/emails/suppressions](https://resend.com/emails/suppressions), select **Add email address** and
+type theirs. Otherwise they get another each day that somebody types their address into the form.
 
 ## If something goes wrong
 

@@ -18,7 +18,7 @@ commercial look. It is not live yet: the owner needs to approve it first.
 
 ## See it on your computer
 
-You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
+You need [Node.js](https://nodejs.org) 20.10 or newer. There is nothing to install.
 
 ```
 cd 07-lewingtons-mastic-website
@@ -41,8 +41,8 @@ The pages are plain HTML in `site/`. There is no build step, so what you edit is
 |---|---|
 | Wording | The page in `site/`: `index.html`, `services.html` or `privacy.html` |
 | Phone number | Find and replace `07956 042178` and `+447956042178` in every page in `site/` and in `business.json` |
-| Email address | Find and replace `info@lewingtonsmastic.com` in every page in `site/` and in `business.json`. **Then change it in Netlify too**, as in step 2 of [GO-LIVE.md](GO-LIVE.md), or enquiries from the form still go to the old address. If the new address is longer, make the type smaller under `.address` in `site.css`: for 28 letters, change 12.9 to 14.6 and 13 to 14.7 |
-| The automatic email to customers | The words near the top of `netlify/functions/confirm-request.mjs`. The phone number, email address and company line in it come from `business.json`. Never put in anything the customer typed, not even their name, or strangers could use the form to send their own messages |
+| Email address | Find and replace `info@lewingtonsmastic.com` in every page in `site/` and in `business.json`. **Then change it in Netlify too**, as in step 2 of [GO-LIVE.md](GO-LIVE.md), or enquiries from the form still go to the old address. The automatic email to customers is sent from this address too. If the new one does not end in `@lewingtonsmastic.com`, first add its domain in Resend and make a new key, as in step 5 there, or customers stop getting that email. It cannot be sent from a Gmail or Outlook address. If the new address is longer, make the type smaller under `.address` in `site.css`: for 28 letters, change 12.9 to 14.6 and 13 to 14.7 |
+| The automatic email to customers | The words near the top of `netlify/functions/confirm-request.mjs`. The phone number, email address and company line in it come from `business.json`. The list of what to send is on the home page and the Services page too, so change it there as well. Never put in anything the customer typed, not even their name, or strangers could use the form to send their own messages |
 | Address or company details | Every page in `site/` (in `index.html`, the two descriptions at the top and "About us" also name the town), and `business.json`. If the company is VAT registered, add "VAT number GB ..." at the end of the company line in the footer of every page |
 | The work he does | The "Typical scope" lists in `services.html`. The sentences above those lists and the three service boxes on `index.html` name some of the same work, so change those too |
 | The areas he covers | Add `<p class="lead">We work in ...</p>` straight after the "Contact details" heading in `index.html` and `services.html`. The titles Google shows for both pages say "Essex & London" |
