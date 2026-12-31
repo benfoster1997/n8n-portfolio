@@ -17,7 +17,8 @@ The old site stays untouched until step 3, and it can be brought back afterwards
 - [ ] His Nextdoor, Facebook and any other pages match the new wording, phone number and email address.
       Contractors will look him up
 - [ ] Check the privacy notice. It says enquiries are deleted after 12 months, and that only Netlify,
-      Akismet and Google handle customers' details. Add anyone else who sees them, such as an accountant
+      Akismet, Resend and Google handle customers' details. Add anyone else who sees them, such as an
+      accountant. Resend sends the automatic email in step 5
 - [ ] In Wix, open **Premium Subscriptions** and write down what is there (website plan, domain,
       Google email). Check that automatic renewal is on for the domain and the email
 
@@ -60,7 +61,8 @@ Netlify's help pages do not yet say where it is on the new screens.
    `07-lewingtons-mastic-website` and leave the build command empty. Netlify publishes the `main`
    branch, so this folder has to be merged into it first.
    (Or skip GitHub and drag the `site` folder into Netlify's area for dropping files, not into the box
-   where you type to its AI. You then repeat that each time you publish changes.)
+   where you type to its AI. You then repeat that each time you publish changes, and you cannot have the
+   automatic email in step 5, because the program that sends it is outside that folder.)
 2. Open **Forms** and select **Enable form detection**.
 3. Open **Deploys** and select **Trigger deploy**, or drag the folder in again if you skipped GitHub.
    The form does not work until the site has been published again. It has worked when **Forms** lists
@@ -74,8 +76,8 @@ look down every page, above all if you have edited anything.
 
 ## 2. Test the form before anyone else can use it
 
-Until you have done the first point, nobody is emailed about a request. The person who sends one never
-gets an email from the website: the page thanks them, and the owner then replies to them himself.
+Until you have done the first point, nobody is emailed about a request. The page thanks the person who
+sends one, and the owner then replies to them himself. Step 5 adds an automatic email to them as well.
 
 1. Open **Forms**, then **Submission notifications**, and add an email notification to
    `info@lewingtonsmastic.com`. Give it the subject line
@@ -143,6 +145,45 @@ short time while the new certificate is made.
 - [ ] Once the real site works, delete the test copy the owner was shown (the Netlify project with
       "preview" in its address), so that nobody sends an enquiry through it. Do not delete the project that
       `www.lewingtonsmastic.com` points to
+
+## 5. Switch on the automatic email to customers
+
+When someone sends the form, they can get an email straight away that says their request has arrived and
+what to send for a price. A company called Resend delivers it, free for up to 100 a day and 3,000 a month.
+Points 1 to 4 change nothing on the website or in the owner's email, so they can be done early. If you do
+not want this email, delete `netlify/functions/confirm-request.mjs` and take Resend out of the privacy notice.
+
+1. At [resend.com](https://resend.com), open a free account with `info@lewingtonsmastic.com`. It should be
+   the owner's own account, because it handles his customers' addresses.
+2. Open **Domains**, select **Add Domain**, type `lewingtonsmastic.com` and choose the region **Ireland**.
+   Resend then lists a few records to add.
+3. In Wix, open **Domains**, select the **...** beside the domain, then **Manage DNS Records**. Add each
+   record exactly as Resend shows it, as a **new** one. For **Host Name**, type only the part before
+   `.lewingtonsmastic.com`, such as `send` or `resend._domainkey`. If there is an MX record in the list,
+   scroll down to **Other MX records** and select **Add Record** there. **Do not touch "Edit MX Records" or
+   the records already there. They run the owner's email.**
+4. Back in Resend, wait until the domain says **Verified**. It often takes 15 minutes and can take three days.
+5. In Resend, open **API keys** and select **Create API Key**. Choose **Sending access** and the domain, and
+   copy the key. It is shown only once. Treat it like a password: never put it in these files, in an email
+   or in a chat.
+6. In Netlify, open **Project configuration > Environment variables** and add a variable. Its name is
+   `RESEND_API_KEY` and its value is the key. Tick **Contains secret values**.
+7. In **Deploys**, select **Trigger deploy**. The key does nothing until the site has been published again.
+8. Send a request with an email address that is not the owner's. The email should come within a minute or
+   two, from `info@lewingtonsmastic.com`. Check that it is not among the junk mail, and that pressing Reply
+   writes to the owner. Each address gets only one a day, so use another address for a second test.
+
+If no email comes, open **Functions** in Netlify and select `confirm-request`. Its log says why:
+
+| The log says | What to do |
+|---|---|
+| Nothing at all | The request is in the Spam list, as in step 2. Those get no automatic email |
+| Not switched on | Check the name of the variable in point 6, then do point 7 again |
+| Resend answered 401 | The key is wrong or was deleted. Make a new one |
+| Resend answered 403 | The domain is not verified yet, or the key is for a different one. On a test copy, at an address ending in `.netlify.app`, it can only write to the email address the Resend account was opened with |
+| Resend answered 429 | The day's or the month's free emails are used up |
+
+The request itself is safe in all these cases, and the owner still gets his own email about it.
 
 ## If something goes wrong
 

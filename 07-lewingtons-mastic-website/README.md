@@ -42,6 +42,7 @@ The pages are plain HTML in `site/`. There is no build step, so what you edit is
 | Wording | The page in `site/`: `index.html`, `services.html` or `privacy.html` |
 | Phone number | Find and replace `07956 042178` and `+447956042178` in every page in `site/` and in `business.json` |
 | Email address | Find and replace `info@lewingtonsmastic.com` in every page in `site/` and in `business.json`. **Then change it in Netlify too**, as in step 2 of [GO-LIVE.md](GO-LIVE.md), or enquiries from the form still go to the old address. If the new address is longer, make the type smaller under `.address` in `site.css`: for 28 letters, change 12.9 to 14.6 and 13 to 14.7 |
+| The automatic email to customers | The words near the top of `netlify/functions/confirm-request.mjs`. The phone number, email address and company line in it come from `business.json`. Never put in anything the customer typed, not even their name, or strangers could use the form to send their own messages |
 | Address or company details | Every page in `site/` (in `index.html`, the two descriptions at the top and "About us" also name the town), and `business.json`. If the company is VAT registered, add "VAT number GB ..." at the end of the company line in the footer of every page |
 | The work he does | The "Typical scope" lists in `services.html`. The sentences above those lists and the three service boxes on `index.html` name some of the same work, so change those too |
 | The areas he covers | Add `<p class="lead">We work in ...</p>` straight after the "Contact details" heading in `index.html` and `services.html`. The titles Google shows for both pages say "Essex & London" |
@@ -66,7 +67,7 @@ npm run score -- https://www.lewingtonsmastic.com   # the same, on the live site
 `npm test` looks for dead links, missing titles and descriptions, a phone number, address, header
 or footer that differs between pages, a photo most browsers cannot show, a form Netlify would not
 recognise, a mistake in the script, and anything that would hide the site from Google or contact
-another company's server.
+another company's server. It also tries out the automatic email, without sending one.
 
 `npm run score` needs Chrome and Node.js 22.19 or newer. Netlify's preview links are hidden from
 Google on purpose, so they can never score 100 for SEO: score the real address instead. On a free
@@ -93,6 +94,11 @@ Netlify's badge, and [GO-LIVE.md](GO-LIVE.md) says how to switch it off.
   line in the form it set aside 14 of 15 tests, and without one 4 of 10. So the subject line is set in
   Netlify, not in the form. A customer is not told when a request is set aside, so look at the Spam list
   as [GO-LIVE.md](GO-LIVE.md) says.
+- **The automatic email to customers** says that their request has arrived. It is one small program,
+  `netlify/functions/confirm-request.mjs`. Netlify runs it when a request has passed the spam filter, and a
+  company called Resend delivers the email. Everyone gets the same words, and each address at most one email
+  a day. Nothing is sent until step 5 of [GO-LIVE.md](GO-LIVE.md) is done. To remove it for good, delete that
+  file and take Resend out of `site/privacy.html`.
 
 ## Photos and fonts
 

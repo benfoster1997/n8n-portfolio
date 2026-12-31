@@ -279,6 +279,67 @@ for (const [c, hex] of Object.entries(colours)) check(new RegExp(`--${c}:\\s*#(?
 check(css.split('{').length === css.split('}').length, 'site.css', 'a { or } is missing');
 for (const m of css.matchAll(/url\(["']?([^"')]+)/g)) check(m[1].startsWith('/') && existsSync(join(root, m[1])), 'css', `file not found or from elsewhere: ${m[1]}`);
 
+// The automatic email to customers, tried out with a stand-in for Resend, the company that sends it
+const receiptFile = new URL('../netlify/functions/confirm-request.mjs', import.meta.url);
+const hasReceipt = existsSync(receiptFile);
+check(docs['privacy.html'].bare.includes('Resend') === hasReceipt, 'privacy.html', hasReceipt ? 'does not name Resend, which sends the automatic email to customers' : 'names Resend, but there is no automatic email any more');
+if (hasReceipt) {
+  const { default: receipt } = await import(receiptFile);
+  /** Hands the form's answers to the function. Gives back what it asked Resend to send, and what it wrote in the log. */
+  const submit = async (data, { key = 're_example', url = live, answer = () => Response.json({ id: 'example' }) } = {}) => {
+    const { fetch } = globalThis;
+    const env = { ...process.env };
+    const { log, error } = console;
+    const sent = []; const logged = [];
+    Object.assign(process.env, { URL: url, RESEND_API_KEY: key });
+    console.log = console.error = (...x) => logged.push(x.join(' '));
+    globalThis.fetch = async (to, init) => { sent.push({ to, ...init, mail: JSON.parse(init.body) }); return answer(); };
+    try { await receipt.formSubmitted({ data }); } catch { logged.push('IT BROKE'); }
+    Object.assign(console, { log, error }); globalThis.fetch = fetch;
+    for (const k of ['URL', 'RESEND_API_KEY']) if (k in env) process.env[k] = env[k]; else delete process.env[k];
+    return { sent, first: sent[0], logged: logged.join('\n') };
+  };
+  const page = 'automatic email';
+  const typed = { email: 'Name@Example.com', name: 'Typed-name', company: 'Typed-company', phone: 'Typed-phone', 'return-date': 'Typed-date', project: 'Typed-project', message: 'Typed-message' };
+  const { sent, first, logged } = await submit(typed);
+  check(sent.length === 1 && first.to === 'https://api.resend.com/emails' && first.method === 'POST' && first.headers.Authorization === 'Bearer re_example', page, 'does not ask Resend to send one email');
+  const mail = first?.mail ?? { text: '', html: '' };
+  check(mail.to?.join() === 'Name@Example.com' && !mail.cc && !mail.bcc, page, 'should go to the customer and nobody else');
+  check(mail.from === `Lewingtons Mastic <${business.email}>` && mail.reply_to === business.email, page, 'should come from the company, and replies should go to it');
+  check(mail.headers?.['Auto-Submitted'] === 'auto-replied', page, 'should say that it is automatic, so that out-of-office replies ignore it');
+  check(!/typed-|name@example/i.test(mail.subject + mail.text + mail.html), page, 'repeats something the visitor typed. Strangers could use that to send their own words');
+  const shown = tidy(mail.html.replace(/<(style|title)[\s\S]*?<\/\1>/g, ' '));
+  for (const [kind, words] of [['plain version', tidy(mail.text)], ['styled version', shown]]) {
+    for (const fact of [business.phone, business.email, business.legalLine]) check(words.includes(fact), page, `the ${kind} does not have: ${fact}`);
+    for (const m of words.match(/\b0\d{3,4}[ ]?\d{3}[ ]?\d{3,4}\b/g) || []) check(m === business.phone, page, `the ${kind} has a phone number that is not in business.json: ${m}`);
+    for (const m of words.match(/[\w.+-]+@[\w-]+\.[\w.]+\w/g) || []) check(m === business.email, page, `the ${kind} has an email address that is not in business.json: ${m}`);
+  }
+  const wrongTag = slip(mail.html);
+  check(!wrongTag, page, wrongTag);
+  for (const { attrs: { href } } of parse(mail.html).all('a')) check([`mailto:${business.email}`, `tel:${business.phoneInternational}`, `${live}/privacy`].includes(href), page, `an unexpected link: ${href}`);
+  check(!/<img|<link|url\(|@import/i.test(mail.html), page, 'loads something from the internet. Many email apps block that, and it can be used for tracking');
+  // The list of what to send is also on the home page
+  const asked = [...mail.text.matchAll(/^- (.+)$/gm)].map((m) => m[1]);
+  check(asked.length > 3, page, 'the list of what to send is missing');
+  const contact = tidy(docs['index.html'].bare);
+  for (const item of asked) check(contact.includes(item) && shown.includes(item), page, `the list of what to send differs from the one on the home page: ${item}`);
+
+  const code = async (email) => (await submit({ email })).first?.headers['Idempotency-Key'];
+  check(await code('name@example.com') === first?.headers['Idempotency-Key'] && await code('other@example.com') !== first?.headers['Idempotency-Key'], page, 'should reach each address only once a day');
+  check((await submit(typed, { url: 'https://example.netlify.app' })).first?.mail.from.endsWith('<onboarding@resend.dev>'), page, 'a test copy should use the test sender');
+  check(!(await submit(typed, { key: '' })).sent.length, page, 'should send nothing until it is switched on');
+  for (const email of [undefined, '', 'name', 'name@example', 'a@example.com, b@example.com', 'a@example.com;b@example.com', 'a@example.com\nBcc: b@example.com', 'A <a@example.com>', `${'a'.repeat(250)}@example.com`]) {
+    check(!(await submit({ email })).sent.length, page, `should not send to: ${JSON.stringify(email)?.slice(0, 40)}`);
+  }
+  // Whatever Resend does, the request itself is safe, and the log never says who sent it
+  const trouble = { 'name@example.com is not allowed': () => { throw new Error('name@example.com'); }, 403: () => Response.json({ name: 'validation_error', message: 'only to name@example.com' }, { status: 403 }), 409: () => Response.json({ name: 'invalid_idempotent_request' }, { status: 409 }), 502: () => new Response('<h1>name@example.com</h1>', { status: 502 }) };
+  for (const [what, answer] of Object.entries(trouble)) {
+    const { logged: said } = await submit(typed, { answer });
+    check(/not sent/.test(said) && !/IT BROKE/.test(said) && !/example\.com/i.test(said), page, `should cope when Resend answers ${what}, and keep the address out of the log. It logged: ${said}`);
+  }
+  check(!/example\.com|typed-/i.test(logged), page, `writes the customer's details in the log: ${logged}`);
+}
+
 // Ask the pages for real, the way a browser would
 const { origin, enquiries, stop } = await start({ quiet: true });
 const get = (path, init) => fetch(origin + path, { redirect: 'manual', ...init });
