@@ -74,7 +74,11 @@ look down every page, above all if you have edited anything.
 
 ## 2. Test the form before anyone else can use it
 
-1. Under **Forms**, add an email notification to `info@lewingtonsmastic.com`. Give it the subject line
+Until you have done the first point, nobody is emailed about a request. The person who sends one never
+gets an email from the website: the page thanks them, and the owner then replies to them himself.
+
+1. Open **Forms**, then **Submission notifications**, and add an email notification to
+   `info@lewingtonsmastic.com`. Give it the subject line
    `Quotation request from the website (%{submissionId})`. The code becomes a number, so that every
    enquiry is a separate email.
 2. If the account was opened with that address, there is nothing to confirm. Otherwise Netlify sends it
