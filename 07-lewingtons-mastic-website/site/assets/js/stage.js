@@ -14,7 +14,7 @@
   const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const narrow = matchMedia('(max-width: 940px)');
   const above = matchMedia('(max-width: 699px), (max-width: 940px) and (min-height: 640px)'); // the joint above its words, not beside them
-  const room = matchMedia('(min-width: 320px) and (min-height: 480px)'); // not on a phone held sideways, or a page zoomed right in
+  const room = matchMedia('(min-width: 320px) and (min-height: 480px) and (min-width: 15em) and (min-height: 26em)'); // not on a phone held sideways, a page zoomed right in or very large text
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const files = '/assets/3d/';
   const header = () => one('.top').offsetHeight;
@@ -127,7 +127,8 @@
       const tall = narrow.matches;
       const [w, h, up] = tall ? [1260, 1900, 0] : [2400, 1680, 0.14]; // size of the still, and its place in the box (object-position)
       const s = STILL[tall ? 'tall' : 'wide'];
-      const top = tall ? words.offsetTop + words.offsetHeight + parseFloat(getComputedStyle(still).marginTop) : 0;
+      const { marginTop, top: lowest } = getComputedStyle(still); // on a long screen it is pushed down to the bottom edge
+      const top = tall ? Math.max(words.offsetTop + words.offsetHeight + parseFloat(marginTop), parseFloat(lowest) - header()) : 0;
       const height = one('img', still).offsetHeight;
       const scale = Math.max(view.clientWidth / w, height / h);
       const k = 2 * s.hx / (w * scale);

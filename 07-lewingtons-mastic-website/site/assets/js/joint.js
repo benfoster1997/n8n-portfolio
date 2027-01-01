@@ -195,10 +195,12 @@ void main() {
   const BEAD_V = COMMON + `
 layout(location = 0) in vec3 aAt;       // across, along, -
 out vec3 vP; out vec3 vN; out float vWet; out float vS;
+// its edges go down a little to the mortar where that lies deeper
+float dip(float side, float y) { float d = 0.; for (float i = -2.; i < 3.; i++) d += min(high(side, 0., y + i * 3.2) - .82, 0.); return d * .7; }
 vec3 at(float s, float y) {
   float yy = max(y, uBead), t = clamp((yy - uBead) / 9., 0., 1.), w = sqrt(max(1. - (1. - t) * (1. - t), 0.));
   float side = s < 0. ? -1. : 1., c = clamp(s, -1., 1.);
-  float z = front(c, yy) + min((high(side, 0., yy) - .82) * 5., 0.) * smoothstep(.6, 1., abs(c));    // down to the mortar where that lies deeper
+  float z = front(c, yy) + dip(side, yy) * smoothstep(.6, 1., abs(c));
   return vec3(c * (half_(side, yy) + .2) * mix(.25, 1., w), yy, abs(s) > 1.05 ? -14. : mix(-7., z, w));  // the last points stand inside the joint
 }
 void main() {
