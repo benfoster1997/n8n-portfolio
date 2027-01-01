@@ -149,10 +149,11 @@ vec3 solid(vec3 V, vec3 N) {
 // a room behind the glass: the ray goes on inside an empty box, so it looks right from any angle
 vec3 room(vec2 cell, vec3 o, vec3 v, float pick, float dist, float px) {
   vec3 size = vec3(BAY, 3.55, 6.);
+  vec3 warm = mix(vec3(1., .56, .21), vec3(1., .72, .40), step(.68, pick));
+  if (o.y > size.y) return vec3(.30) * warm;         // the glass goes on a little above the ceiling, and shows its edge there
   vec3 t3 = (step(0., v) * size - o) / v;
   float t = min(t3.x, min(t3.y, t3.z));
   vec3 q = o + v * t;
-  vec3 warm = mix(vec3(1., .56, .21), vec3(1., .72, .40), step(.68, pick));
   vec3 c;
   float up = q.y / size.y;
   if (t == t3.z) {                                   // the far wall, with dark furniture against it
@@ -188,8 +189,7 @@ vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist, float px) {
   float pick = hash(cell + 17. * face + 3.), whole = hash(vec2(fl + 5., face + 1.));
   float on = smoothstep(-.05, .05, .07 + uNight * .80 - mix(pick, whole, .35));
   if (sill < .5) {
-    // (the glass goes on a little above the ceiling: what shows there is the ceiling's edge)
-    vec3 in_ = room(cell + 40. * face, vec3(u - cell.x * BAY, min(fy, 3.54), 0.), v, pick, dist, px) * on * mix(.7, 1.65, uNight);
+    vec3 in_ = room(cell + 40. * face, vec3(u - cell.x * BAY, fy, 0.), v, pick, dist, px) * on * mix(.7, 1.65, uNight);
     // some blinds are part of the way down
     float blind = 3.9 - 2.4 * max(0., hash(id + 21.) - .55) / .45;
     in_ = mix(in_, vec3(.40, .235, .10) * on * mix(.5, .9, uNight), smoothstep(-.02, .02, fy - blind) * .85);

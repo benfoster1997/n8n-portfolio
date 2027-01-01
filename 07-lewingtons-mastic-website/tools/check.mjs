@@ -153,6 +153,7 @@ for (const page of pages) {
   }
   for (const a of all('a')) if (/^\/assets\/img\//.test(a.attrs.href) && /<img\b/i.test(a.inner)) check((/srcset="([^"]*)"/.exec(a.inner)?.[1] || a.inner).includes(a.attrs.href), page, `tapping a photo opens a different one: ${a.attrs.href} is not in that photo's srcset`);
   for (const l of all('link')) if (l.attrs.rel !== 'canonical') files.push(l.attrs.href, ...(l.attrs.imagesrcset || '').split(',').map((s) => s.trim().split(/\s+/)[0]).filter(Boolean));
+  check(all('link').some((l) => l.attrs.href === '/assets/css/site.css') && all('script').some((s) => s.attrs.src === '/assets/js/site.js'), page, 'has lost the line in its <head> that fetches site.css or site.js');
   for (const s of all('script')) {
     if (s.attrs.type === 'application/ld+json') continue;
     check(s.attrs.src && !s.inner.trim(), page, 'has a script written inside the page, which the security rules block');
