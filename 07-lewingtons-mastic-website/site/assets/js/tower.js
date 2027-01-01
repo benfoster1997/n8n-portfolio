@@ -188,7 +188,8 @@ vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist, float px) {
   float pick = hash(cell + 17. * face + 3.), whole = hash(vec2(fl + 5., face + 1.));
   float on = smoothstep(-.05, .05, .07 + uNight * .80 - mix(pick, whole, .35));
   if (sill < .5) {
-    vec3 in_ = room(cell + 40. * face, vec3(u - cell.x * BAY, fy, 0.), v, pick, dist, px) * on * mix(.7, 1.65, uNight);
+    // (the glass goes on a little above the ceiling: what shows there is the ceiling's edge)
+    vec3 in_ = room(cell + 40. * face, vec3(u - cell.x * BAY, min(fy, 3.54), 0.), v, pick, dist, px) * on * mix(.7, 1.65, uNight);
     // some blinds are part of the way down
     float blind = 3.9 - 2.4 * max(0., hash(id + 21.) - .55) / .45;
     in_ = mix(in_, vec3(.40, .235, .10) * on * mix(.5, .9, uNight), smoothstep(-.02, .02, fy - blind) * .85);

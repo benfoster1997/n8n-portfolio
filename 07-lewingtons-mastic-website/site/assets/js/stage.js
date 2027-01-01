@@ -183,7 +183,7 @@
         view.wake();
       });
       const rest = () => { from = null; Object.assign(want, { glow: 0, yaw: 0, rise: 0 }); view.wake(); };
-      hero.addEventListener('pointerdown', (event) => { if (event.pointerType !== 'mouse') from = event.clientX; });
+      hero.addEventListener('pointerdown', (event) => { if (!event.isPrimary) rest(); else if (event.pointerType !== 'mouse') from = event.clientX; });
       for (const name of ['pointerleave', 'pointerup', 'pointercancel']) hero.addEventListener(name, (event) => { if (name !== 'pointerup' || event.pointerType !== 'mouse') rest(); });
     }).catch(() => { layer.remove(); hero.classList.remove('flies'); ScrollTrigger.refresh(); }); // the still picture stays
   }
@@ -208,7 +208,7 @@
         joint.classList.toggle('begun', step > 0);
         steps.forEach((part, i) => part.classList.toggle('now', i + 1 === step));
       }
-      joint.classList.toggle('live', q > 0.88);
+      joint.classList.toggle('live', q > 0.86);
     };
 
     const frame = (engine, dt) => {
@@ -290,13 +290,17 @@
       const parts = [controls(), hint()];
       one('dd', steps[steps.length - 1]).append(parts[0]);
       model.append(parts[1]);
-      // Reached with the Tab key: go to the end of the film, where they are
-      for (const part of parts) part.addEventListener('focusin', () => { if (film && room.matches && have.q < 0.9) scrollTo({ top: scrollY + joint.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' }); });
+      // Reached with the Tab key: go to the end of the film, where they are. Not after a click, and not when the browser
+      // gives one of them the focus back because the visitor returns from another tab or window
+      let back = false;
+      addEventListener('focus', () => { back = true; setTimeout(() => { back = false; }); });
+      for (const part of parts) part.addEventListener('focusin', ({ target }) => { if (!back && target.matches(':focus-visible') && film && room.matches && have.q < 0.9) scrollTo({ top: scrollY + joint.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' }); });
       let from = null;
       model.addEventListener('pointerdown', (event) => {
         if (event.target.closest('button')) return;
+        if (!event.isPrimary) { from = null; return; } // a second finger: zooming in, not turning
         if (event.button || event.ctrlKey) return; // the browser's own menu opens, and never says when the button is let go
-        if (film && have.q < 0.88) return; // the film is still playing
+        if (film && have.q < 0.86) return; // the film is still playing
         from = [event.clientX, event.clientY, want.yaw, want.pitch];
         if (event.pointerType === 'mouse') model.setPointerCapture(event.pointerId);
       });
