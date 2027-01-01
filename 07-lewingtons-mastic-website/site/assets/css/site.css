@@ -161,7 +161,7 @@ h1 small{display:block;margin-bottom:clamp(14px,1.6vw,26px);font:600 clamp(18px,
 .hint button::before{content:"";width:12px;height:12px;border:solid;border-width:3px 0 0 3px;transform:translateX(3px) rotate(-45deg)}
 .hint .right::before{transform:translateX(-3px) rotate(135deg)}
 .controls{display:flex;flex-wrap:wrap;gap:8px clamp(20px,2.4vw,40px);margin:20px 0 0}
-.controls fieldset{display:flex;flex:0 1 200px;flex-wrap:wrap;gap:4px;min-width:0;margin:0;padding:0;border:0}
+.controls fieldset{display:flex;flex:0 1 188px;flex-wrap:wrap;gap:4px;min-width:0;margin:0;padding:0;border:0}
 .controls label{flex:1 1 88px} /* with less room than this it goes below the colours */
 .controls legend,.controls label{margin:0;padding:0 0 4px;color:var(--white);font-size:16px;font-weight:700;line-height:1.4}
 .controls legend span{color:var(--gold-light)}
@@ -559,6 +559,12 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
   .hero ul{font-size:clamp(15.5px,4.9vw,18px)}
   .controls label{font-size:15px}
   .tile figcaption{padding-right:4px;font-size:max(14px,4.15vw)}
+}
+@media (min-width:320px) and (max-width:359px){ /* smaller colours, so that the width still fits beside them and the joint is not covered */
+  .controls{column-gap:12px}
+  .controls fieldset{flex-basis:156px}
+  .controls legend{white-space:nowrap}
+  .controls [type=radio]{width:36px;height:36px;margin-block:4px;border-width:4px}
 }
 @media screen and (min-width:320px) and (max-width:699px){ /* the email button beside the number, which leaves more room for the building */
   .hero:not(.short) .words{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
