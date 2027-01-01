@@ -431,6 +431,7 @@ body:has(form:not([hidden]) .more[open]) .nav .btn{visibility:hidden}
   .hero:not(.short) picture{-webkit-mask-image:linear-gradient(rgb(0 0 0/0),#000 48vw);mask-image:linear-gradient(rgb(0 0 0/0),#000 48vw)} /* its sky fades into the page */
   .hero.flies .words{text-shadow:0 0 16px rgb(20 20 20/.9),0 0 3px rgb(20 20 20/.8)} /* it moves over the sunlit building */
   .hero.flies .btn{text-shadow:none}
+  .hero.flies .tel{background:rgb(20 20 20/.62);box-shadow:0 0 10px 6px rgb(20 20 20/.62)}
   .hero.flies picture{position:sticky;top:calc(100svh - 150vw);height:150vw}
   .hero.flies picture img{position:static;height:100%}
   .hero h1{font-size:clamp(38px,11.9vw,92px)}
