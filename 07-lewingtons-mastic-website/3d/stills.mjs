@@ -1,6 +1,6 @@
 // Takes the still pictures from the 3D itself, so that a page looks the same before and after the 3D starts.
-//   node 3d/stills.mjs          then:  python3 3d/stills.py
-//   node 3d/stills.mjs joint    takes only the pictures you name (the names are in the list below)
+//   node 3d/stills.mjs                 then:  python3 3d/stills.py
+//   node 3d/stills.mjs sealed-joint    takes only the pictures you name (the names are in the list below)
 // Needs Playwright: see README.md. Writes PNG files into 3d/out/.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -12,11 +12,11 @@ const out = fileURLToPath(new URL('./out/', import.meta.url));
 mkdirSync(out, { recursive: true });
 const night = { night: 0.92, seal: 1 };
 const SHOTS = [ // name, size, which model, what to draw
-  ['hero-wide', 3600, 2520, 'tower', { still: 'wide' }],
-  ['hero-tall', 1890, 2850, 'tower', { still: 'tall' }],
-  ['night-wide', 3000, 1500, 'tower', { camera: [-29, 17, 41, -7, 27, 0, 0.40, 0, 0.02], ...night }],
-  ['night-tall', 1500, 2000, 'tower', { camera: [-17, 15, 37, 1, 29, 0, 0.52, 0, 0], ...night }],
-  ['joint', 2250, 1956, 'joint', {}],
+  ['tower-wide', 3600, 2520, 'tower', { still: 'wide' }],
+  ['tower-tall', 1890, 2850, 'tower', { still: 'tall' }],
+  ['dusk-wide', 3000, 1500, 'tower', { camera: [-29, 17, 41, -7, 27, 0, 0.40, 0, 0.02], ...night }],
+  ['dusk-tall', 1500, 2000, 'tower', { camera: [-17, 15, 37, 1, 29, 0, 0.52, 0, 0], ...night }],
+  ['sealed-joint', 2250, 1956, 'joint', {}],
 ];
 
 const wanted = process.argv.slice(2);

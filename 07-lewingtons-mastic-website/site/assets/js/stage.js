@@ -4,8 +4,8 @@
 (() => {
   'use strict';
   const { gsap, ScrollTrigger, Lenis, lmlTower, lmlJoint, lmlFilm } = window;
-  if (!gsap || !ScrollTrigger || !lmlFilm) return; // one of the files did not arrive: the still pictures stay
   const one = (selector, within = document) => within.querySelector(selector);
+  if (!gsap || !ScrollTrigger || !lmlFilm || !lmlJoint || (one('.hero.flies') && !lmlTower)) return; // one of the files is broken: the still pictures stay
   const all = (selector, within = document) => [...within.querySelectorAll(selector)];
   const make = (tag, className = '', text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; return e; };
   const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
@@ -104,7 +104,7 @@
 
   // ---------- The top of the page: from the whole building to its joints, from the evening sun to the lights coming on ----------
   const hero = one('.hero.flies');
-  if (hero && lmlTower) {
+  if (hero) {
     const words = one('.words', hero);
     const still = one('picture', hero);
     const layer = make('div', 'flight');
@@ -191,7 +191,7 @@
   // ---------- Inside a sealed joint ----------
   const joint = one('.joint');
   const model = one('.model', joint || document);
-  if (model && lmlJoint) {
+  if (model) {
     const film = joint.classList.contains('film');
     const words = one('.words', joint);
     const steps = all('.key>div', joint);
@@ -349,4 +349,5 @@
       scrollBy({ top: top + share * height - line(), behavior: 'instant' });
     });
   }
+  window.lmlStage = true; // all of it has started: site.js waits for this
 })();

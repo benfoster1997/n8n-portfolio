@@ -4,7 +4,7 @@ from PIL import Image
 
 OUT = Path(__file__).resolve().parent / 'out'
 SITE = OUT.parent.parent / 'site/assets/img'
-SIZES = {'hero-wide': (2400, 1800, 1200), 'hero-tall': (1260, 800, 480), 'night-wide': (2000, 1200), 'night-tall': (1000, 600), 'joint': (1500, 1000, 600)}
+SIZES = {'tower-wide': (2400, 1800, 1200), 'tower-tall': (1260, 800, 480), 'dusk-wide': (2000, 1200), 'dusk-tall': (1000, 600), 'sealed-joint': (1500, 1000, 600)}
 for name, widths in SIZES.items():
     if not (OUT / f'{name}.png').exists():
         continue

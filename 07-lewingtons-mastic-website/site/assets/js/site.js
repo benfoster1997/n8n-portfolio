@@ -54,7 +54,7 @@
       }, { rootMargin: '0px 0px 60% 0px' });
       near.observe(joint);
     }
-    // If a file doesn't arrive, the page goes back to its still pictures
+    // If a file doesn't arrive, or is broken, the page goes back to its still pictures
     const undo = () => {
       document.documentElement.classList.remove('films');
       hero.classList.remove('flies');
@@ -67,6 +67,7 @@
         script.async = false; // they run in this order, whichever arrives first
         script.src = `/assets/js/${name}.js`;
         script.addEventListener('error', undo);
+        if (name === 'stage') script.addEventListener('load', () => { if (!window.lmlStage) undo(); }); // the last one
         document.head.append(script);
       }
     };

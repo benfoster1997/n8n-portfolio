@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format } from 'node:util';
-import { Script } from 'node:vm';
+import { Script, runInNewContext } from 'node:vm';
 import { readRules, start } from './serve.mjs';
 
 const root = fileURLToPath(new URL('../site/', import.meta.url));
@@ -289,6 +289,11 @@ if (names.length) { // empty if the 3D has been taken out
   for (const f of ['tower', 'film', 'joint', 'stage']) check(names.includes(`assets/js/${f}.js`), 'site.js', `the 3D cannot work without '${f}' in the list of scripts it fetches ("const names")`);
   check(script('stage.js').includes("'/assets/3d/'"), 'stage.js', 'should fetch its files from /assets/3d/, in small letters');
   for (const f of ['tower.js', 'joint.js']) for (const [, name] of script(f).matchAll(/'([\w-]+\.(?:bin|webp))'/g)) check(inSite(`assets/3d/${name}`), f, `fetches a file that is not there: assets/3d/${name}`);
+  for (const [f, name] of [['tower.js', 'lmlTower'], ['film.js', 'lmlFilm'], ['joint.js', 'lmlJoint']]) {
+    const window = {};
+    try { runInNewContext(script(f), { window }); } catch (e) { check(false, f, `the script stops with a mistake: ${e.message}`); }
+    check(typeof window[name] === 'function', f, `has to make window.${name}, or the 3D cannot start`);
+  }
   // It finds its places on the home page by these names
   const { bare } = docs['index.html'];
   const section = (name) => bare.match(new RegExp(`<section\\b[^>]*class="(?:[^"]* )?${name}[ "][\\s\\S]*?</section>`))?.[0] ?? '';

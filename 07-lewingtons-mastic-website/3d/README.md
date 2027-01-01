@@ -36,8 +36,8 @@ node 3d/stills.mjs
 python3 3d/stills.py
 ```
 
-To take only some of them, add their names, for example `node 3d/stills.mjs joint`. The names are `hero-wide`,
-`hero-tall`, `night-wide`, `night-tall` and `joint`.
+To take only some of them, add their names, for example `node 3d/stills.mjs sealed-joint`. The names are `tower-wide`,
+`tower-tall`, `dusk-wide`, `dusk-tall` and `sealed-joint`.
 
 The first command needs [Playwright](https://playwright.dev) and its browser. In the project folder, run
 `npm install --no-save playwright` and then `npx playwright install chromium`.
