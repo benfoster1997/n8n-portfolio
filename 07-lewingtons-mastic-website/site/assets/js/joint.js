@@ -1,5 +1,5 @@
-// The joint on the home page, as a live 3D model: a real one, between two kinds of brick at St Peter's Street.
-// The bricks are cut from the photo of that wall (see 3d/README.md). Sizes are in millimetres:
+// The joint on the home page, as a live 3D model: a real one, between two kinds of brick.
+// The bricks are cut from a photo of that wall (see 3d/README.md). Sizes are in millimetres:
 // x runs to the right from the middle of the joint, y up, z out of the wall towards the visitor.
 (() => {
   'use strict';
@@ -23,7 +23,7 @@ float high(float side, float a, float y) { return textureLod(uRelief, spot(side,
 float half_(float side, float y) { return uJ + (.82 - high(side, 0., y)) * 2.4; }                     // from the middle of the joint to the brick
 // ---- the sealant and the foam rod: their shape across the joint (s from -1 to 1)
 float rodR() { return 156. / uJ; }
-float rodZ() { return -23.5; }
+float rodZ() { return -13. - rodR(); }                                                                  // so that the sealant is about half as deep as the joint is wide
 float hang(float k) { return rodZ() + 118. * k * k / (1. + k * .9); }                                   // how far out it hangs, k * 95 mm further down
 float lean(float k) { return k <= 0. ? 0. : 118. / 95. * (2. * k + .9 * k * k) / pow(1. + k * .9, 2.); }
 float front(float s, float y) {
@@ -33,7 +33,7 @@ float front(float s, float y) {
   float tooled = -.7 - (2.3 + 5.5 * slim) * round_;
   return mix(tooled, raw, smoothstep(-3., 5., uTool - y));
 }
-float back(float s) { return max(rodZ() + rodR() * sqrt(max(1. - s * s, 0.)), -19.); }
+float back(float s) { return max(rodZ() + rodR() * sqrt(max(1. - s * s, 0.)), -24.); }
 // ---- light
 // what the two edges of the joint let through to a point inside it
 float slot(vec3 p) {
@@ -46,9 +46,9 @@ float open_(vec3 p) { float d = max(-p.z, 0.); return uJ / sqrt(uJ * uJ + d * d 
 float shade(vec3 p) {
   if (uGun <= 0.) return 1.;
   vec3 w = p - uTip; float b = dot(uLamp, uAxis), d = dot(uLamp, w), e = dot(uAxis, w), k = 1. - b * b;
-  float t = max((b * e - d) / k, 0.), s = clamp(e + b * t, 0., 190.);
+  float t = max((b * e - d) / k, 0.), s = clamp(e + b * t, 0., 460.);
   t = max(dot(uTip + uAxis * s - p, uLamp), 0.);
-  float r = uThin > .5 ? mix(1., 7., min(s / 12., 1.)) : s < 62. ? mix(3.2, 9., s / 62.) : 25., gap = length(p + uLamp * t - uTip - uAxis * s) - r;
+  float r = uThin > .5 ? mix(1., 7., min(s / 12., 1.)) : s < 62. ? mix(3.2, 9., s / 62.) : mix(9., 25., smoothstep(62., 74., s)), gap = length(p + uLamp * t - uTip - uAxis * s) - r;
   return mix(1., smoothstep(-1., 1.5 + t * .16, gap), uGun * smoothstep(0., 4., t));
 }
 // the shadow of the rod on the bricks, while it hangs out of the joint
@@ -116,9 +116,9 @@ void main() {
   float inside = vPart < .5 ? 1. : slot(vP);
   float ao = vPart < .5 ? mix(.42, 1., smoothstep(.08, .74, h)) * (1. - .35 * exp(-a / 5.)) : open_(vP) * .8;
   vec3 c = base * (WARM * see * dark * inside * shade(vP) * rope(vP) * 2.5 + vec3(.200, .205, .215) * ao * (.75 + .25 * N.y));
-  c += vec3(1., .60, .15) * uLine * smoothstep(2.4, 0., uCut - vP.y) * 1.6;
+  c += vec3(1., .60, .15) * uLine * (1. - smoothstep(0., 2.4, uCut - vP.y)) * 1.6;
   // the clean faces of the joint, picked out in gold as they are named
-  float edge = vPart < .5 ? exp(-a / 1.6) * .9 : smoothstep(17., 11., a) * .55;
+  float edge = vPart < .5 ? exp(-a / 1.6) * .9 : (1. - smoothstep(11., 17., a)) * .55;
   c += vec3(1., .60, .15) * edge * uScan * smoothstep(0., 60., 330. * uScan * 1.4 - abs(y) * .6);
   outc = vec4(finish(c, vP), 1.);
 }`;
@@ -143,7 +143,7 @@ void main() {
     float g = noise(vP.xz * 1.1) * .5 + noise(vP.xz * 3.7) * .5, grain = noise(vP.xz * 2.4 + 31.), pore = noise(vP.xz * 1.35 + 7.);
     c = mix(mean, b, .22) * (.60 + .62 * g);
     c = mix(c, mean * 1.75 + .03, smoothstep(.80, .90, grain) * .6);               // pale grains
-    c *= 1. - .62 * smoothstep(.17, .06, pore) - .10 * step(.93, fract(vP.x * .31 + vP.z * .17));  // pores, saw marks
+    c *= 1. - .62 * (1. - smoothstep(.06, .17, pore)) - .10 * step(.93, fract(vP.x * .31 + vP.z * .17));  // pores, saw marks
     c *= (WARM * see * 1.9 + .16) * mix(.62, 1., smoothstep(0., 1.6, a)) * mix(.80, 1., smoothstep(0., 9., -z));
   } else {
     float zc = rodZ(), rb = rodR(), e = length(vec2(vP.x / uJ, (z - zc) / rb));
@@ -154,7 +154,7 @@ void main() {
       if (z > front(vP.x / uJ, uCut) || z < back(s)) discard;
       c = uSeal * (WARM * see * 2.3 + .20);
       float rim = min(front(vP.x / uJ, uCut) - z, z - back(s));
-      c *= 1.12 - .35 * smoothstep(1.2, 0., rim);
+      c *= 1.12 - .35 * (1. - smoothstep(0., 1.2, rim));
     }
   }
   outc = vec4(finish(c, vP), 1.);
@@ -186,8 +186,8 @@ void main() {
   vec3 N = normalize(normalize(vN) + (g - .5) * .22);
   vec3 V = normalize(uEye - vP);
   vec3 base = vec3(.195, .195, .208) * (.84 + .32 * g);
-  float in_ = smoothstep(4., -2., vP.z);
-  vec3 c = base * (WARM * max(dot(N, uLamp), 0.) * mix(1., slot(vP), in_) * shade(vP) * 2.4 + vec3(.150, .150, .155) * mix(1., open_(vP) * 2.6, in_) * (.7 + .3 * N.y));
+  float in_ = 1. - smoothstep(-2., 4., vP.z);
+  vec3 c = base * (WARM * max(dot(N, uLamp), 0.) * mix(1., max(slot(vP), .3), in_) * shade(vP) * 2.4 + vec3(.150, .150, .155) * mix(1., open_(vP) * 2.6, in_) * (.7 + .3 * N.y));
   c += soft(reflect(-V, N)) * (.02 + .10 * pow(1. - max(dot(N, V), 0.), 4.)) * mix(1., .3, in_);
   outc = vec4(finish(c, vP), 1.);
 }`;
@@ -348,13 +348,13 @@ void main() {
       rod: shape(gl, ...net(30, 130, (u, v) => [u, 300 - 640 * v, 0])),
       bead: shape(gl, ...net(22, 220, (u, v) => [u * 2.2 - 1.1, up(v), 0])),
       gun: turn([[0, 2.2, 0], [.01, 3.4, 0], [58, 8.6, 0], [58.1, 12.5, 1], [66, 12.5, 1], [70, 15, 1], [72, 24, 1], [74, 24.8, 1], [92, 24.8, 2], [96, 24.8, 1], [102, 24.8, 2], [103.4, 24.8, 1], [230, 24.8, 1], [231, 27.5, 1], [250, 27.5, 1]], 40),
-      tool: turn([[0, 0, 3], [.8, 3.4, 3], [2.6, 6, 3], [6, 8, 3], [10, 9, 3], [96, 8, 3], [97, 8.6, 1], [170, 10.5, 1], [400, 11, 1]], 32),
+      tool: turn([[0, 0, 3], [.8, 3.4, 3], [2.6, 6, 3], [6, 8, 3], [10, 9, 3], [96, 8, 3], [97, 8.6, 1], [170, 10.5, 1], [460, 11, 1]], 32),
     };
     const make = (v, f) => program(gl, v, f);
     const kit = { wall: make(WALL_V, WALL_F), cap: make(CAP_V, CAP_F), rod: make(ROD_V, ROD_F), bead: make(BEAD_V, BEAD_F), turn: make(TURN_V, TURN_F) };
     gl.enable(gl.DEPTH_TEST);
 
-    const REST = { yaw: -14, pitch: 6, dist: 900, y: 0, sx: 0, sy: 0, fov: 30, j: 10, cut: 320, rod: 330, bead: 330, tool: 330, gunAway: 1, toolAway: 1, lamp: [-.70, .46, .55], pool: 330, scan: 0, line: 0, turn: .25, seal: [.30, .172, .030] };
+    const REST = { yaw: -14, pitch: 6, dist: 900, y: 0, sx: 0, sy: 0, fov: 30, j: 10, cut: 320, rod: 330, bead: 330, tool: 330, gunAway: 1, toolAway: 1, lamp: [-.70, .46, .55], pool: 330, scan: 0, line: 0, turn: .33, seal: [.30, .172, .030] };
     let seen;
     const draw = state => {
       const s = { ...REST, ...state }, w = canvas.width, h = canvas.height;

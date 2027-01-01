@@ -38,9 +38,21 @@
     // The two films need room to scroll, and it has to be there from the start or the page would jump later
     const films = !calm && CSS.supports('overflow', 'clip') && CSS.supports('height', '1svh');
     if (films) {
-      document.documentElement.classList.add('films');
+      // After a reload or Back the browser may already be further down, and would move along with everything below the new room
+      const page = document.documentElement;
+      page.style.overflowAnchor = 'none';
+      page.classList.add('films');
       hero.classList.add('flies');
       joint.classList.add('film');
+      page.getBoundingClientRect(); // the room is there from here on
+      page.style.overflowAnchor = '';
+      // On a weak signal a visitor can get to the joint before its scripts do. It then stays a picture, with all its words beside it
+      const near = new IntersectionObserver(([{ isIntersecting, boundingClientRect }]) => {
+        if (!isIntersecting) return;
+        near.disconnect();
+        if (boundingClientRect.top > innerHeight && !window.lmlFilm) joint.classList.remove('film');
+      }, { rootMargin: '0px 0px 60% 0px' });
+      near.observe(joint);
     }
     // If a file doesn't arrive, the page goes back to its still pictures
     const undo = () => {
@@ -326,7 +338,8 @@
       picture?.remove();
       bar.before(next);
       picture = next;
-      caption.textContent = `${one('figcaption', photos[at].parentElement).textContent} (${at + 1}\u00a0of\u00a0${photos.length})`;
+      const project = photos[at].closest('.case')?.querySelector('h3').textContent;
+      caption.textContent = `${project ? `${project}: ` : ''}${one('figcaption', photos[at].parentElement).textContent} (${at + 1}\u00a0of\u00a0${photos.length})`;
     };
     const forward = () => show(at + 1);
     const back = () => show(at - 1);

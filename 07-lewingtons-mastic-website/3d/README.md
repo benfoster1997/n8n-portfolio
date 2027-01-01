@@ -15,23 +15,32 @@ changed. The website itself needs only the finished files in `site/assets/3d/` a
 `site/assets/js/tower.js` then draws it live in the browser and adds the glass, the rooms behind it, the
 reflections and the gold joints. The result is 28 KB of shapes (`tower.bin`) and 93 KB of light (`light.webp`).
 
-You need Python with NumPy and Pillow, and Blender as a Python module (`pip install bpy`).
+You need Python 3.13 with NumPy and Pillow, and Blender as a Python module (`pip install bpy`).
 
 ## The joint
 
 The bricks are real ones: they are cut out of the owner's own photo of the joint at St Peter's Street, St Albans.
 `wall.py` lays them in the same bond as on site, and `relief.py` works out how far each point stands out.
-The photo is not in this folder. Everything else in the joint is drawn by `site/assets/js/joint.js`, and
-`site/assets/js/film.js` says what happens when as the page is scrolled.
+The photo, `photo.png`, is not in this folder. The bricks can only be made again with it, so keep it with the
+owner's photos. Everything else in the joint is drawn by `site/assets/js/joint.js`, and `site/assets/js/film.js`
+says what happens when as the page is scrolled.
 
 ## The still pictures
 
 The pictures at the top of the pages are taken from the 3D model, so nothing jumps when the 3D starts. They are
-also what people see if their device cannot show 3D. After any change to the building or its light, take them again:
+also what people see if their device cannot show 3D. After any change to the building, the joint or the light, take
+them again:
 
 ```
 node 3d/stills.mjs
 python3 3d/stills.py
 ```
 
-The first one needs [Playwright](https://playwright.dev) (`npm install playwright`).
+To take only some of them, add their names, for example `node 3d/stills.mjs joint`. The names are `hero-wide`,
+`hero-tall`, `night-wide`, `night-tall` and `joint`.
+
+The first command needs [Playwright](https://playwright.dev) and its browser. In the project folder, run
+`npm install --no-save playwright` and then `npx playwright install chromium`.
+
+`site/assets/img/link-preview.jpg`, which shows when someone shares the link, has the same building on it. These
+commands do not remake that one.

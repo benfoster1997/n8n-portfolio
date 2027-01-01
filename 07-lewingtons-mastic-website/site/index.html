@@ -15,7 +15,7 @@
 <link rel="preload" href="/assets/fonts/saira-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/lml-text-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/site.css">
-<script src="/assets/js/site.js" defer></script>
+<script src="/assets/js/site.js" defer blocking="render"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lewingtons Mastic">
 <meta property="og:locale" content="en_GB">
@@ -25,7 +25,7 @@
 <meta property="og:image" content="https://www.lewingtonsmastic.com/assets/img/link-preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Lewingtons Mastic, specialist mastic and sealant contractors, over a photo of a modern commercial building">
+<meta property="og:image:alt" content="Lewingtons Mastic, specialist mastic and sealant contractors, with a 3D model of a modern commercial building">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
@@ -114,7 +114,7 @@
     <p class="caption" hidden>Every panel, frame and floor edge is a joint to seal.</p>
     <picture>
       <source media="(max-width: 940px)" srcset="/assets/img/hero-tall-480.webp 480w, /assets/img/hero-tall-800.webp 800w, /assets/img/hero-tall-1260.webp 1260w" sizes="100vw" width="1260" height="1900">
-      <img src="/assets/img/hero-wide-1800.webp" srcset="/assets/img/hero-wide-1200.webp 1200w, /assets/img/hero-wide-1800.webp 1800w, /assets/img/hero-wide-2400.webp 2400w" sizes="100vw" width="2400" height="1680" alt="Modern commercial building with bronze metal fins and dark glass" fetchpriority="high">
+      <img src="/assets/img/hero-wide-1800.webp" srcset="/assets/img/hero-wide-1200.webp 1200w, /assets/img/hero-wide-1800.webp 1800w, /assets/img/hero-wide-2400.webp 2400w" sizes="100vw" width="2400" height="1680" alt="3D model of a modern commercial building with bronze metal fins and dark glass" fetchpriority="high">
     </picture>
   </section>
 
@@ -128,14 +128,14 @@
       </div>
     </article>
     <article class="card fitout">
-      <div class="shot"><img src="/assets/img/service-fit-out-700.webp" srcset="/assets/img/service-fit-out-360.webp 360w, /assets/img/service-fit-out-700.webp 700w" sizes="(max-width: 699px) 100vw, (max-width: 940px) 45vw, 23vw" width="700" height="700" alt="New timber staircase with black metal railings, in an interior being fitted out" loading="lazy"></div>
+      <div class="shot"><img src="/assets/img/service-fit-out-700.webp" srcset="/assets/img/service-fit-out-360.webp 360w, /assets/img/service-fit-out-700.webp 700w" sizes="(max-width: 699px) 100vw, (max-width: 940px) 45vw, min(23vw, 360px)" width="700" height="700" alt="New timber staircase with black metal railings, in an interior being fitted out" loading="lazy"></div>
       <div class="words">
         <h3><a href="/services#fit-out">Commercial Refurbishment &amp; Fit-Out<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a></h3>
         <p>Shopfronts, partitions, joinery, washrooms and kitchens, sealed in sequence with the other trades.</p>
       </div>
     </article>
     <article class="card residential">
-      <div class="shot"><img src="/assets/img/service-residential-700.webp" srcset="/assets/img/service-residential-360.webp 360w, /assets/img/service-residential-700.webp 700w" sizes="(max-width: 699px) 100vw, (max-width: 940px) 45vw, 23vw" width="700" height="900" alt="Corner of a brick apartment building with stacked balconies" loading="lazy"></div>
+      <div class="shot"><img src="/assets/img/service-residential-700.webp" srcset="/assets/img/service-residential-360.webp 360w, /assets/img/service-residential-700.webp 700w" sizes="(max-width: 699px) 100vw, (max-width: 940px) 45vw, min(23vw, 360px)" width="700" height="900" alt="Corner of a brick apartment building with stacked balconies" loading="lazy"></div>
       <div class="words">
         <h3><a href="/services#residential">Residential Developments<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a></h3>
         <p>Apartment buildings and new homes, inside and out, plot by plot.</p>
@@ -192,7 +192,7 @@
         <div class="name">
           <h3><span class="nb">St Peter’s Street,</span> <span class="nb">St Albans</span></h3>
           <p class="for">41 apartments for Boom Construction</p>
-          <p>Sealing the joints in the brickwork, and the window frames to their stone surrounds, in colours tried on site.</p>
+          <p>Mastic and sealant package for a brick and stone building, with colours sampled on site.</p>
         </div>
         <figure class="tile site">
           <a href="/assets/img/project-st-albans-site-1800.webp"><img src="/assets/img/project-st-albans-site-1100.webp" srcset="/assets/img/project-st-albans-site-640.webp 640w, /assets/img/project-st-albans-site-1100.webp 1100w, /assets/img/project-st-albans-site-1800.webp 1800w" sizes="(max-width: 699px) 135vw, 88vw" width="1800" height="823" alt="Apartment building under construction, wrapped in scaffolding, with a tower crane beside it" loading="lazy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
@@ -203,11 +203,11 @@
           <figcaption>Along the scaffold</figcaption>
         </figure>
         <figure class="tile seam">
-          <a href="/assets/img/project-st-albans-joint-1752.webp"><img src="/assets/img/project-st-albans-joint-1100.webp" srcset="/assets/img/project-st-albans-joint-640.webp 640w, /assets/img/project-st-albans-joint-1100.webp 1100w, /assets/img/project-st-albans-joint-1752.webp 1752w" sizes="(max-width: 699px) 96vw, 38vw" width="1752" height="1380" alt="Joint between red brickwork and buff and grey brickwork, with three sealant colours tried in it" loading="lazy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
-          <figcaption>The joint in our 3D model, with three colours tried in it</figcaption>
+          <a href="/assets/img/project-st-albans-joint-1752.webp"><img src="/assets/img/project-st-albans-joint-1100.webp" srcset="/assets/img/project-st-albans-joint-640.webp 640w, /assets/img/project-st-albans-joint-1100.webp 1100w, /assets/img/project-st-albans-joint-1752.webp 1752w" sizes="(max-width: 699px) 90vw, min(38vw, 600px)" width="1752" height="1380" alt="Joint between red brickwork and buff and grey brickwork, with samples of three sealant colours in it" loading="lazy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+          <figcaption>Sealant colour samples in the joint</figcaption>
         </figure>
         <figure class="tile frame">
-          <a href="/assets/img/project-st-albans-window-1400.webp"><img src="/assets/img/project-st-albans-window-900.webp" srcset="/assets/img/project-st-albans-window-480.webp 480w, /assets/img/project-st-albans-window-900.webp 900w, /assets/img/project-st-albans-window-1400.webp 1400w" sizes="(max-width: 699px) 52vw, 25vw" width="1400" height="1722" alt="Stone window surround seen from below, with a sealant cartridge standing on the scaffold board" loading="lazy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+          <a href="/assets/img/project-st-albans-window-1400.webp"><img src="/assets/img/project-st-albans-window-900.webp" srcset="/assets/img/project-st-albans-window-480.webp 480w, /assets/img/project-st-albans-window-900.webp 900w, /assets/img/project-st-albans-window-1400.webp 1400w" sizes="(max-width: 699px) 52vw, 25vw" width="1400" height="1722" alt="Looking down from the scaffold at a dark window in a stone surround, with a sealant gun in the foreground" loading="lazy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
           <figcaption>Window and stone surround</figcaption>
         </figure>
     </article>
@@ -227,7 +227,7 @@
         </figure>
         <figure class="tile frame">
           <a href="/assets/img/project-bathroom-1400.webp"><img src="/assets/img/project-bathroom-900.webp" srcset="/assets/img/project-bathroom-480.webp 480w, /assets/img/project-bathroom-900.webp 900w, /assets/img/project-bathroom-1400.webp 1400w" sizes="(max-width: 699px) 50vw, 25vw" width="1400" height="1807" alt="Finished bathroom with large grey tiles, a glass bath screen and a basin on a dark grey unit" loading="lazy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
-          <figcaption>Finished bathroom</figcaption>
+          <figcaption>Bathroom</figcaption>
         </figure>
     </article>
     <div class="wall">
@@ -361,7 +361,7 @@
     <a class="logo" href="/"><img src="/assets/img/logo.svg" width="700" height="316" alt="Lewingtons Mastic Ltd, home page" loading="lazy"></a>
     <div>
       <p>Lewingtons Mastic Ltd. Registered in England and Wales, company number 13633541. Registered office: Suite G7 Woodland Place, Hurricane Way, Wickford, Essex, SS11 8YB.</p>
-      <p>The building at the top of our pages is a 3D model, and the photo behind our email address is illustrative. All others show projects we worked on.</p>
+      <p>The building at the top of our pages and the sealed joint are 3D models, and the photo behind our email address is illustrative. All other photos show projects we have worked on.</p>
     </div>
     <nav aria-label="Footer">
       <ul>

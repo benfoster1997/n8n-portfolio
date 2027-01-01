@@ -56,7 +56,7 @@ void main() {
   // long thin clouds that hold the last of the light
   vec2 q = vec2(d.x + d.z * .25, d.z - d.x * .1) / (d.y + .16) + vec2(uTime * .004, 0.);
   float n = noise(q * vec2(.9, 2.3)) * .5 + noise(q * vec2(2.1, 5.2) + 9.) * .3 + noise(q * vec2(4.7, 11.) + 3.) * .2;
-  float k = smoothstep(.44, .88, n) * smoothstep(.02, .16, d.y) * smoothstep(1., .30, d.y);
+  float k = smoothstep(.44, .88, n) * smoothstep(.02, .16, d.y) * (1. - smoothstep(.30, 1., d.y));
   c += mix(vec3(.074, .058, .040) * (.55 - .75 * d.x), vec3(.0125, .0145, .019), uNight) * k;
   outc = vec4(show(c), 1.);
 }`;
@@ -90,28 +90,31 @@ vec3 bronze(vec3 V, vec3 N, float face, float dist) {
   float day = 1. - uNight;
   float fy = mod(vP.y - BASE, FLOOR), row = floor((vP.y - BASE) / FLOOR);
   float tone = hash(vec2(vBay + 31. * face, row + step(0., N.x) * 57.));
-  float drift = noise(vec2(vP.y * .22 + vBay * 7., vFoot * 1.6 + tone * 9.)) * .6 + noise(vec2(vP.y * 1.3, vFoot * 9. + vBay * 3.)) * .4;
-  vec3 base = vec3(.42, .315, .195) * (.66 + .30 * tone + .40 * drift);
-  // each sheet of metal sits at a very slightly different angle
-  vec3 n = normalize(N + (vec3(hash(vec2(row, vBay)), hash(vec2(vBay, row + 9.)), tone) - .5) * .07);
+  vec3 base = vec3(.40, .285, .150) * (.84 + .20 * tone);
+  // each sheet of metal sits at a very slightly different angle, and is a little curved
+  vec3 T = normalize(cross(vec3(0., 1., 0.), N) + 1e-5);
+  vec3 n = normalize(N + (vec3(hash(vec2(row, vBay)), hash(vec2(vBay, row + 9.)), tone) - .5) * .05 + T * (vFoot - .5) * .55);
   vec3 R = reflect(-V, n), H = normalize(V + uSun);
   float lit = light.r;
   vec3 c = base * SUN * lit * (1.02 + .34 * vFoot) * day;
   // shade: the pale evening sky from the left and above, strongest where a sheet leans towards it
-  float lean = max(dot(n, normalize(vec3(-.60, .55, .58))), 0.), open_ = .10 + 1.02 * lean * lean + .20 * drift + 2.2 * max(n.y, 0.) - 1.3 * max(-n.y, 0.);
+  float lean = max(dot(n, normalize(vec3(-.60, .55, .58))), 0.), open_ = .20 + 1.02 * lean * lean + 2.2 * max(n.y, 0.) - 1.3 * max(-n.y, 0.);
   open_ = max(open_, .16);
-  c += base * light.g * open_ * mix(vec3(.315, .305, .305), vec3(.034, .033, .034), uNight);
+  c += base * light.g * open_ * mix(vec3(.142, .137, .137), vec3(.034, .033, .034), uNight);
   c += base * light.b * vec3(1., .72, .38) * (.05 + 1.05 * uNight) * .85;
   // satin sheen: the sun, and the bright low sky
   float s = pow(max(dot(n, H), 0.), 60.);
   c += SUN * vec3(1., .74, .40) * s * .75 * day * min(1., lit * 2.2);
-  c += sky(normalize(vec3(R.x, abs(R.y) * .6 + .02, R.z))) * vec3(1., .80, .50) * light.g * (.30 + 1.1 * pow(1. - max(dot(n, V), 0.), 3.));
+  // what the metal mirrors: bright low in the west, darker above and to the right, nearly black towards the ground
+  float west = 1. - smoothstep(-.45, .85, R.x);
+  vec3 seen = mix(vec3(.016, .012, .007), vec3(1.70, 1.19, .64) * mix(.05, 1., west * west), smoothstep(-.22, .10, R.y)) * mix(1., .26, smoothstep(.08, .75, R.y)) * mix(1., .16, uNight);
+  c += seen * vec3(.95, .74, .46) * (.25 + .75 * light.g) * (.34 + .66 * pow(1. - max(dot(n, V), 0.), 4.));
   // the joints between the sheets, one at every floor
   float w = fwidth(vP.y) * 1.1;
   float d = min(fy, FLOOR - fy);
   c *= 1. - .82 * line(d, .022, w);
   // the folded edge catches a little light
-  c *= 1. + .35 * smoothstep(.95, 1., vFoot) * lit * day;
+  c += vec3(.42, .29, .14) * smoothstep(.965, 1., vFoot) * light.g * mix(1., .30, uNight);
   // light from the sealed joints behind
   float t = exp(-dot(vP - uTorch.xyz, vP - uTorch.xyz) / (2. * uReach * uReach)) * uTorch.w;
   c += base * GOLD * light.b * (t * .55 + smoothstep(0., 1., uSeal) * .30);
@@ -134,7 +137,7 @@ vec3 crown(vec3 V, vec3 N, float u, float dist) {
   vec3 c = base * (SUN * sun * 1.5 * (1. - uNight) + mix(vec3(.150, .146, .144), vec3(.036, .036, .038), uNight) * (1. + .5 * turn * (1. - far)));
   c += SUN * pow(max(dot(n, normalize(V + uSun)), 0.), 24.) * .55 * (1. - uNight) * (1. - far) * step(.15, sun);
   c *= (1. - .88 * hole) * mix(1., 1. - .5 * smoothstep(.34, .5, abs(cy)), 1. - far);
-  return c + base * GOLD * uNight * .10 * smoothstep(3.5, 0., y);
+  return c + base * GOLD * uNight * .10 * (1. - smoothstep(0., 3.5, y));
 }
 
 vec3 solid(vec3 V, vec3 N) {
@@ -177,9 +180,7 @@ vec3 glass(vec3 V, vec3 N, vec3 U, float face, float u, float dist, float px) {
   vec3 n = normalize(N + U * (h1 - .5) * .05 + vec3(0., (h2 - .5) * .06, 0.));
   vec3 R = reflect(-V, n);
   float F = mix(.46, .34, uNight) + .54 * pow(1. - max(dot(n, V), 0.), 5.);
-  // what the glass mirrors: the sky, and low dark roofs across the street
-  float az = atan(R.x, R.z), roof = .05 + .07 * hash(vec2(floor(az * 14.), 3.)) + .05 * hash(vec2(floor(az * 5.), 8.));
-  vec3 mirror = mix(vec3(.014, .013, .012), back(normalize(vec3(R.x, abs(R.y), R.z))), clamp(.5 + (abs(R.y) - roof) / max(px * 1.6, .002), 0., 1.));
+  vec3 mirror = back(normalize(vec3(R.x, abs(R.y), R.z))) * mix(.55, 1., smoothstep(.0, .30, abs(R.y)));   // the sky in the glass, darker low down
   vec3 c = mirror * F * (.20 + .90 * light.g) * (.40 + 1.05 * h1 * h1 + .30 * h2) * mix(1., .55, sill * day);
   // the room behind, one to a bay
   vec2 cell = vec2(floor(u / BAY), fl);
@@ -331,6 +332,7 @@ void main() {
     };
     // the spot on the building under a point of the screen (-1 to 1), or null
     const under = (x, y) => {
+      if (!cam.eye) return null; // nothing has been drawn yet
       const d = [0, 1, 2].map(k => cam.front[k] + cam.right[k] * (x + cam.sx) * cam.tx + cam.up[k] * (y + cam.sy) * cam.ty);
       let best = null, near = 1e9;
       const hit = (t, ok) => { const q = cam.eye.map((v, k) => v + d[k] * t); if (t > 0 && t < near && ok(q)) { near = t; best = q; } };

@@ -13,7 +13,8 @@
   const ease = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const narrow = matchMedia('(max-width: 940px)');
-  const room = matchMedia('(min-height: 480px)'); // not on a phone held sideways
+  const above = matchMedia('(max-width: 699px), (max-width: 940px) and (min-height: 640px)'); // the joint above its words, not beside them
+  const room = matchMedia('(min-width: 320px) and (min-height: 480px)'); // not on a phone held sideways, or a page zoomed right in
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const files = '/assets/3d/';
   const header = () => one('.top').offsetHeight;
@@ -21,11 +22,18 @@
 
   // ---------- A mouse wheel scrolls in steps, so on computers the steps are smoothed out ----------
   if (mouse && !calm && Lenis) {
-    // Not over an open photo or menu, or inside a box that scrolls by itself
-    const lenis = new Lenis({ lerp: 0.13, prevent: (node) => node.tagName === 'TEXTAREA' || Boolean(one('.viewer[open], .menu[open]')) });
+    const lenis = new Lenis({
+      lerp: 0.13,
+      // Not over an open photo or menu, or inside a box that scrolls by itself
+      prevent: (node) => node.tagName === 'TEXTAREA' || Boolean(one('.viewer[open], .menu[open]')),
+      // Nor sideways, or round a page zoomed in with two fingers
+      virtualScroll: ({ deltaX, deltaY }) => Math.abs(deltaX) <= Math.abs(deltaY) && !(window.visualViewport?.scale > 1.01),
+    });
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add((time) => lenis.raf(time * 1000));
     gsap.ticker.lagSmoothing(0);
+    // A link or a key goes before the rest of the wheel's movement, which would undo its jump
+    for (const name of ['pointerdown', 'click', 'keydown']) addEventListener(name, () => lenis.reset(), true);
   }
 
   // ---------- A canvas that draws only when it is on the screen and something has moved ----------
@@ -36,7 +44,8 @@
     const engine = await boot(canvas);
     view.prepend(canvas);
     let sharp = 1;      // lowered if this device can't keep up
-    let near = false;
+    let past = [];      // and how long a picture took each time
+    let near = true;    // the first picture is drawn at once, long before the visitor gets there
     let awake = true;
     let last = 0;
     const slow = [];
@@ -60,21 +69,33 @@
         if (slow.length === 24) {
           const usual = slow.sort((a, b) => a - b)[12];
           slow.length = 0;
-          if (usual > 24 && sharp > 0.5) { sharp *= 0.8; size(); }
+          if (past && usual > 24) {
+            // Two steps down and no quicker: it is the browser that keeps to 30 pictures a second, to save the battery. So undo them
+            if (usual > past[past.length - 2] * 0.8) { sharp /= 0.64; past = null; size(); }
+            else if (sharp > 0.5) { past.push(usual); sharp *= 0.8; size(); }
+          }
         }
       }
       last = now;
       awake = frame(engine, dt);
       view.classList.add('on');
     };
+    // A new size empties the canvas after this moment's picture was drawn, so it is drawn again, or it would flash black
+    const sizes = new ResizeObserver(() => { size(); if (near) frame(engine, 0); });
+    const place = new IntersectionObserver((seen) => { near = seen[seen.length - 1].isIntersecting; awake = true; }, { rootMargin: '10%' });
+    // Moved to a screen with finer or coarser points: the size on the page stays the same, so nothing else would tell
+    const finer = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { size(); finer(); }, { once: true });
     canvas.addEventListener('webglcontextlost', () => { // the device took its memory back: start again when it is wanted
       view.classList.remove('on');
       gsap.ticker.remove(tick);
+      sizes.disconnect();
+      place.disconnect();
       canvas.remove();
       setTimeout(() => scene(view, boot, frame, resized).catch(() => {}), 1000);
     }, { once: true });
-    new ResizeObserver(size).observe(view);
-    new IntersectionObserver((seen) => { near = seen[seen.length - 1].isIntersecting; awake = true; }, { rootMargin: '10%' }).observe(view);
+    sizes.observe(view);
+    place.observe(view);
+    finer();
     size();
     gsap.ticker.add(tick);
     view.wake = wake;
@@ -163,7 +184,7 @@
       const rest = () => { from = null; Object.assign(want, { glow: 0, yaw: 0, rise: 0 }); view.wake(); };
       hero.addEventListener('pointerdown', (event) => { if (event.pointerType !== 'mouse') from = event.clientX; });
       for (const name of ['pointerleave', 'pointerup', 'pointercancel']) hero.addEventListener(name, (event) => { if (name !== 'pointerup' || event.pointerType !== 'mouse') rest(); });
-    }).catch(() => { layer.remove(); hero.classList.remove('flies'); }); // the still picture stays
+    }).catch(() => { layer.remove(); hero.classList.remove('flies'); ScrollTrigger.refresh(); }); // the still picture stays
   }
 
   // ---------- Inside a sealed joint ----------
@@ -178,6 +199,16 @@
     const want = { q: film ? 0 : 1, yaw: 0, pitch: 0, lx: 0, ly: 0, j: 0, r: COLOURS.Gold[0], g: COLOURS.Gold[1], b: COLOURS.Gold[2] };
     const have = { ...want };
     let step = -1;
+    // The words beside the film, and how far it has got
+    const tell = (q, now) => {
+      words.style.setProperty('--q', q.toFixed(4));
+      if (now !== step) {
+        step = now;
+        joint.classList.toggle('begun', step > 0);
+        steps.forEach((part, i) => part.classList.toggle('now', i + 1 === step));
+      }
+      joint.classList.toggle('live', q > 0.88);
+    };
 
     const frame = (engine, dt) => {
       let moving = false;
@@ -188,7 +219,7 @@
         else have[key] = want[key];
       }
       const plays = film && room.matches;
-      const s = lmlFilm(have.q, !plays ? 'box' : narrow.matches ? 'tall' : 'wide');
+      const s = lmlFilm(have.q, !plays ? 'box' : above.matches ? 'tall' : 'wide');
       const free = plays ? ease(have.q, 0.84, 0.92) : 1; // at the end the visitor takes over
       s.yaw += have.yaw * free;
       s.pitch = clamp(s.pitch + have.pitch * free, 4, 66);
@@ -197,22 +228,14 @@
       s.lamp[1] += have.ly * 0.40;
       s.seal = [have.r, have.g, have.b];
       engine.draw(s);
-      if (film) {
-        words.style.setProperty('--q', have.q.toFixed(4));
-        if (s.step !== step) {
-          step = s.step;
-          joint.classList.toggle('begun', step > 0);
-          steps.forEach((part, i) => part.classList.toggle('now', i + 1 === step));
-        }
-        joint.classList.toggle('live', have.q > 0.88);
-      }
+      if (film) tell(have.q, s.step);
       return moving;
     };
 
     const controls = () => {
       const box = make('div', 'controls');
       const set = make('fieldset');
-      const legend = make('legend', '', 'Sealant colour: ');
+      const legend = make('legend', '', 'Colour: ');
       const name = make('span', '', 'Gold');
       legend.append(name);
       set.append(legend);
@@ -240,23 +263,39 @@
       box.append(set, label);
       return box;
     };
+    const hint = () => { // with a button on each side, for anyone who cannot drag
+      const box = make('div', 'hint');
+      const turn = (way, by) => {
+        const button = make('button', way);
+        button.type = 'button';
+        button.setAttribute('aria-label', `Turn the joint ${way}`);
+        button.addEventListener('click', () => { want.yaw = clamp(want.yaw + by, -34, 62); model.wake(); });
+        return button;
+      };
+      box.append(turn('left', 16), make('span', '', mouse ? 'Drag to look around' : 'Swipe to look around'), turn('right', -16));
+      return box;
+    };
 
+    if (film) {
+      const moved = ({ progress }) => {
+        want.q = room.matches ? progress : 1;
+        if (model.classList.contains('on')) model.wake();
+        else { have.q = want.q; tell(want.q, lmlFilm(want.q, 'box').step); } // the words don't wait for the model
+      };
+      ScrollTrigger.create({ trigger: joint, start: () => `top top+=${header()}`, end: 'bottom bottom', invalidateOnRefresh: true, onUpdate: moved, onRefresh: moved });
+    }
     scene(model, (canvas) => lmlJoint(canvas, files), frame).then(() => {
       joint.classList.add('ready');
-      const panel = controls();
-      one('dd', steps[steps.length - 1]).append(panel);
+      const parts = [controls(), hint()];
+      one('dd', steps[steps.length - 1]).append(parts[0]);
+      model.append(parts[1]);
       // Reached with the Tab key: go to the end of the film, where they are
-      panel.addEventListener('focusin', () => { if (film && room.matches && have.q < 0.9) scrollTo({ top: scrollY + joint.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' }); });
-      model.append(make('p', 'hint', mouse ? 'Drag to look around' : 'Swipe sideways to look around'));
-      if (film) {
-        ScrollTrigger.create({
-          trigger: joint, start: () => `top top+=${header()}`, end: 'bottom bottom', invalidateOnRefresh: true,
-          onUpdate: ({ progress }) => { want.q = room.matches ? progress : 1; model.wake(); },
-          onRefresh: ({ progress }) => { want.q = room.matches ? progress : 1; model.wake(); },
-        });
-      }
+      for (const part of parts) part.addEventListener('focusin', () => { if (film && room.matches && have.q < 0.9) scrollTo({ top: scrollY + joint.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' }); });
       let from = null;
       model.addEventListener('pointerdown', (event) => {
+        if (event.target.closest('button')) return;
+        if (event.button || event.ctrlKey) return; // the browser's own menu opens, and never says when the button is let go
+        if (film && have.q < 0.88) return; // the film is still playing
         from = [event.clientX, event.clientY, want.yaw, want.pitch];
         if (event.pointerType === 'mouse') model.setPointerCapture(event.pointerId);
       });
@@ -269,13 +308,12 @@
         if (from) {
           want.yaw = clamp(from[2] - (event.clientX - from[0]) * 0.22, -34, 62);
           if (event.pointerType === 'mouse') want.pitch = clamp(from[3] + (event.clientY - from[1]) * 0.18, -32, 28);
-          if (Math.abs(event.clientX - from[0]) > 12) model.classList.add('used');
         }
         model.wake();
       });
       for (const name of ['pointerup', 'pointercancel']) joint.addEventListener(name, () => { from = null; });
       joint.addEventListener('pointerleave', () => { Object.assign(want, { lx: 0, ly: 0 }); model.wake(); });
-    }).catch(() => joint.classList.remove('film')); // the still picture and all the words stay
+    }).catch(() => { joint.classList.remove('film'); ScrollTrigger.refresh(); }); // the still picture and all the words stay
   }
 
   // ---------- The project photos stand a little way behind the wall, like a view through a window opening ----------
@@ -288,6 +326,26 @@
     }
   }
 
-  // Heights settle once the fonts and pictures are in
-  addEventListener('load', () => ScrollTrigger.refresh());
+  // ---------- Turning a phone or tablet makes the films longer or shorter, so go back to what was being read ----------
+  if (!mouse) {
+    const wide = () => document.documentElement.clientWidth;
+    const line = () => header() + 40;
+    let width = wide();
+    let part = null; // what lies just below the header
+    let share = 0;   // and how much of it has gone by
+    addEventListener('scroll', () => {
+      const e = wide() === width && document.elementFromPoint(width / 2, line());
+      if (!e || !e.closest('main, footer')) return; // not while it is turning, or behind an open photo or menu
+      part = e.closest('.flies, .film') || e;
+      const { top, height } = part.getBoundingClientRect();
+      share = (line() - top) / height;
+    }, { passive: true });
+    addEventListener('resize', () => {
+      if (wide() === width) return; // only the browser's own bars, or the keyboard
+      width = wide();
+      if (!part) return;
+      const { top, height } = part.getBoundingClientRect();
+      scrollBy({ top: top + share * height - line(), behavior: 'instant' });
+    });
+  }
 })();

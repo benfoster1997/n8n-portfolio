@@ -1,4 +1,4 @@
-"""Builds the two brick walls of the 3D joint out of the bricks in Ross's own photo of St Peter's Street.
+"""Builds the two brick walls of the 3D joint out of the bricks in the owner's own photo of St Peter's Street.
 
 photo.png is that photo straightened, 4 points to a millimetre. It is the owner's, and too large to keep here.
 Each brick is cut out with its own mortar, laid in the same bond as on site, and the picture is then squeezed so that

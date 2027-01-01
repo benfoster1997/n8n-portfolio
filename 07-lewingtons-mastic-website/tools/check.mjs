@@ -269,29 +269,33 @@ for (const r of readRules().redirects) {
 }
 
 // Weight: keeps the site quick on a phone signal
+const list = (folder) => (existsSync(join(root, folder)) ? readdirSync(join(root, folder)) : []);
 const kb = (f) => statSync(join(root, f)).size / 1024;
 for (const f of readdirSync(join(root, 'assets/img'))) check(kb(`assets/img/${f}`) < 420, f, `too heavy (${Math.round(kb(`assets/img/${f}`))} KB). Save a smaller copy, under 420 KB`);
 for (const f of readdirSync(join(root, 'assets/css'))) check(kb(`assets/css/${f}`) < 60, f, 'stylesheet is getting heavy');
 for (const [folder, most] of [['assets/js', 24], ['assets/js/lib', 80]]) { // lib holds the scripts written by others
-  for (const f of readdirSync(join(root, folder)).filter((n) => n.endsWith('.js'))) {
+  for (const f of list(folder).filter((n) => n.endsWith('.js'))) {
     check(kb(`${folder}/${f}`) < most, f, 'script is getting heavy');
-    try { new Script(readFileSync(join(root, folder, f), 'utf8')); } catch (e) { check(false, f, `the script has a mistake in it: ${e.message}`); }
+    try { new Script(readFileSync(join(root, folder, f), 'utf8'), { filename: f }); } catch (e) { check(false, f, `the script has a mistake in line ${/:(\d+)/.exec(e.stack)?.[1]}: ${e.message}`); }
   }
 }
-for (const f of readdirSync(join(root, 'assets/3d'))) check(kb(`assets/3d/${f}`) < 220, f, 'the 3D is getting heavy for a phone');
+for (const f of list('assets/3d')) check(kb(`assets/3d/${f}`) < 220, f, 'the 3D is getting heavy for a phone');
 
 // The 3D: site.js fetches its scripts, and they fetch their shapes and surfaces, so nothing in the pages names them
-const script = (f) => readFileSync(join(root, 'assets/js', f), 'utf8');
-const names = [...(/const names = \[(.+)\]/.exec(script('site.js'))?.[1] ?? '').matchAll(/'([\w./-]+)'/g)].map((m) => `assets/js/${m[1]}.js`);
+const script = (f) => (inSite(`assets/js/${f}`) ? readFileSync(join(root, 'assets/js', f), 'utf8') : '');
+const names = [...(/const names = \[([\s\S]+?)\]/.exec(script('site.js'))?.[1] ?? '').matchAll(/'([\w./-]+)'/g)].map((m) => `assets/js/${m[1]}.js`);
 if (names.length) { // empty if the 3D has been taken out
   for (const f of names) check(inSite(f), 'site.js', `fetches a script that is not there: ${f}`);
+  for (const f of ['tower', 'film', 'joint', 'stage']) check(names.includes(`assets/js/${f}.js`), 'site.js', `the 3D cannot work without '${f}' in the list of scripts it fetches ("const names")`);
+  check(script('stage.js').includes("'/assets/3d/'"), 'stage.js', 'should fetch its files from /assets/3d/, in small letters');
   for (const f of ['tower.js', 'joint.js']) for (const [, name] of script(f).matchAll(/'([\w-]+\.(?:bin|webp))'/g)) check(inSite(`assets/3d/${name}`), f, `fetches a file that is not there: assets/3d/${name}`);
   // It finds its places on the home page by these names
   const { bare } = docs['index.html'];
-  const section = (name) => bare.match(new RegExp(`<section class="${name}"[\\s\\S]*?</section>`))?.[0] ?? '';
+  const section = (name) => bare.match(new RegExp(`<section\\b[^>]*class="(?:[^"]* )?${name}[ "][\\s\\S]*?</section>`))?.[0] ?? '';
   for (const [name, parts] of [['hero', ['words', 'caption']], ['joint', ['bench', 'words', 'intro', 'key', 'model']]]) {
-    for (const c of parts) check(new RegExp(`class="${c}\\b`).test(section(name)), 'index.html', `the 3D needs something with class="${c}" in the section with class="${name}"`);
+    for (const c of parts) check(new RegExp(`class="(?:[^"]* )?${c}[ "]`).test(section(name)), 'index.html', `the 3D needs something with class="${c}" in the section with class="${name}"`);
   }
+  check(/<picture\b/.test(section('hero')), 'index.html', 'the 3D needs the <picture> with the building in the section with class="hero"');
   check((section('joint').match(/<dt\b/g) || []).length === 4, 'index.html', 'the film of the joint has four steps, so its list needs four too');
 }
 const css = readdirSync(join(root, 'assets/css')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(root, 'assets/css', f), 'utf8')).join('\n');
